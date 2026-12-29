@@ -29,6 +29,26 @@ local RUN = {
 	TEAMMATE_REVIVE_SECONDS = 4,
 }
 
+-- Profile persistence settings. Placeholder values for the prototype.
+local DATA = {
+	-- Profile schema version written by this code.
+	-- Bump it and add a migration in ProfileSchema.luau when the profile shape changes.
+	PROFILE_SCHEMA_VERSION = 2,
+
+	-- DataStore names.
+	PROFILE_STORE_NAME = "BankORobuxProfiles",
+	LOCK_STORE_NAME = "BankORobuxProfileLocks",
+
+	-- Session lock settings. A stale lock expires after TTL seconds.
+	SESSION_LOCK_TTL_SECONDS = 120,
+	SESSION_LOCK_WAIT_ATTEMPTS = 3,
+	SESSION_LOCK_WAIT_SECONDS = 1.0,
+
+	-- Retry and backoff for DataStore calls.
+	RETRY_ATTEMPTS = 4,
+	RETRY_BASE_DELAY_SECONDS = 0.5,
+}
+
 -- Payout multipliers. Payout comes from loot inside the van, split evenly.
 -- The 1.5x bonus is accepted as inflation. Check the money supply in playtesting.
 local PAYOUT: Types.PayoutSettings = {
@@ -73,16 +93,133 @@ local DIFFICULTY: { [Types.DifficultyTier]: Types.DifficultySettings } = {
 	},
 }
 
--- Carry limit per class, in weight units. Placeholder values.
--- Robber is the free default class. The other classes are planned for later milestones.
-local CARRY_LIMITS: { [Types.ClassId]: number } = {
-	Robber = 10,
-	Hacker = 10,
-	["Lock Picker"] = 10,
-	Climber = 10,
-	["Dress Artist"] = 10,
-	Brute = 18,
-	Runner = 8,
+-- Lobby settings. Placeholder values for the prototype.
+local LOBBY: Types.LobbySettings = {
+	MIN_PLAYERS = RUN.MIN_PLAYERS,
+	MAX_PLAYERS = RUN.MAX_PLAYERS,
+	DEFAULT_MAX_PLAYERS = 4,
+	DEFAULT_VISIBILITY = "Public",
+	DEFAULT_DIFFICULTY = "Normal",
+	DIFFICULTY_ORDER = { "Easy", "Normal", "Hard", "Insane" },
+	-- Private lobby join codes are short. Ambiguous letters and digits are left out.
+	JOIN_CODE_LENGTH = 5,
+	JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+}
+
+-- Class roster. Placeholder prices.
+-- - Robber is the free default class and has no buffs.
+-- - moneyPrice is the game money price. 0 means free.
+-- - robuxPrice is a placeholder Robux price shown in the UI.
+-- - robuxProductId is the Roblox developer product ID. ALL are 0 (not set), so no class
+--   can be bought with Robux yet. Never fake a Robux purchase.
+-- - suggested = true marks classes from the design's "Suggested additions" list.
+--   They are placeholders for review. Keep or cut them later.
+local CLASSES: { [Types.ClassId]: Types.ClassInfo } = {
+	Robber = {
+		displayName = "Robber",
+		description = "Free starter class. No buffs.",
+		moneyPrice = 0,
+		robuxPrice = 0,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = false,
+	},
+	Hacker = {
+		displayName = "Hacker",
+		description = "Terminal hacks, camera and door control.",
+		moneyPrice = 5000,
+		robuxPrice = 99,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = false,
+	},
+	["Lock Picker"] = {
+		displayName = "Lock Picker",
+		description = "Faster door and safe bypass.",
+		moneyPrice = 4000,
+		robuxPrice = 79,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = false,
+	},
+	Climber = {
+		displayName = "Climber",
+		description = "Vertical routes, vents, and ledges.",
+		moneyPrice = 3500,
+		robuxPrice = 69,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = false,
+	},
+	["Dress Artist"] = {
+		displayName = "Dress Artist",
+		description = "Disguises and access to restricted areas.",
+		moneyPrice = 6000,
+		robuxPrice = 119,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = false,
+	},
+	Brute = {
+		displayName = "Brute",
+		description = "Bigger carry limit. Tougher when downed.",
+		moneyPrice = 7500,
+		robuxPrice = 149,
+		robuxProductId = 0,
+		carryLimit = 18,
+		suggested = false,
+	},
+	Runner = {
+		displayName = "Runner",
+		description = "Higher speed. Quicker trips to the van.",
+		moneyPrice = 4500,
+		robuxPrice = 89,
+		robuxProductId = 0,
+		carryLimit = 8,
+		suggested = false,
+	},
+	-- Suggested additions from the design. Ideas only, not confirmed.
+	Spotter = {
+		displayName = "Spotter",
+		description = "Suggested: shows guard vision cones on a short cooldown.",
+		moneyPrice = 8000,
+		robuxPrice = 159,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = true,
+	},
+	Medic = {
+		displayName = "Medic",
+		description = "Suggested: faster teammate revives and a small free revive.",
+		moneyPrice = 7000,
+		robuxPrice = 139,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = true,
+	},
+	Demolition = {
+		displayName = "Demolition",
+		description = "Suggested: breaks walls and locks, but raises heat faster.",
+		moneyPrice = 9000,
+		robuxPrice = 179,
+		robuxProductId = 0,
+		carryLimit = 10,
+		suggested = true,
+	},
+}
+
+-- Display order for the class roster. Keep in sync with CLASSES above.
+local CLASS_ORDER: { Types.ClassId } = {
+	"Robber",
+	"Hacker",
+	"Lock Picker",
+	"Climber",
+	"Dress Artist",
+	"Brute",
+	"Runner",
+	"Spotter",
+	"Medic",
+	"Demolition",
 }
 
 -- Daily login rewards. Placeholder values.
@@ -93,16 +230,55 @@ local DAILY_REWARDS: Types.DailyRewardSettings = {
 	streakCapDays = 7,
 }
 
--- Class prices. Placeholder values.
--- Robber is free and has no buffs. Robux prices stay 0 (not set) until the user gives them.
-local CLASS_PRICES: { [Types.ClassId]: Types.Price } = {
-	Robber = { money = 0, robux = 0 },
-	Hacker = { money = 5000, robux = 0 },
-	["Lock Picker"] = { money = 4000, robux = 0 },
-	Climber = { money = 3500, robux = 0 },
-	["Dress Artist"] = { money = 6000, robux = 0 },
-	Brute = { money = 7500, robux = 0 },
-	Runner = { money = 4500, robux = 0 },
+-- Cosmetics shop. Robux only. Placeholder items and placeholder prices.
+-- ALL product IDs are 0 (not set), so nothing is purchasable yet.
+-- Cosmetics never change gameplay stats. Money never buys cosmetics.
+local COSMETICS: Types.CosmeticsConfig = {
+	CATEGORIES = { "Outfits", "Skins", "Van Decals" },
+	ITEMS = {
+		{
+			id = "outfit_tuxedo",
+			name = "Tuxedo",
+			category = "Outfits",
+			robuxPrice = 79,
+			robuxProductId = 0,
+		},
+		{
+			id = "outfit_getaway_driver",
+			name = "Getaway Driver",
+			category = "Outfits",
+			robuxPrice = 79,
+			robuxProductId = 0,
+		},
+		{
+			id = "skin_gold_bar",
+			name = "Gold Bar Wrap",
+			category = "Skins",
+			robuxPrice = 149,
+			robuxProductId = 0,
+		},
+		{
+			id = "skin_black_marble",
+			name = "Black Marble Wrap",
+			category = "Skins",
+			robuxPrice = 149,
+			robuxProductId = 0,
+		},
+		{
+			id = "van_decal_alarm_stripes",
+			name = "Alarm Stripes",
+			category = "Van Decals",
+			robuxPrice = 99,
+			robuxProductId = 0,
+		},
+		{
+			id = "van_decal_gold_trim",
+			name = "Gold Trim",
+			category = "Van Decals",
+			robuxPrice = 99,
+			robuxProductId = 0,
+		},
+	},
 }
 
 -- Robux purchases. Convenience and cosmetics only. Robux never changes the payout.
@@ -113,14 +289,17 @@ local ROBUX: Types.RobuxSettings = {
 }
 
 local Config = {
-	VERSION = "0.1.0",
+	VERSION = "0.2.0",
 
 	RUN = RUN,
+	DATA = DATA,
 	PAYOUT = PAYOUT,
 	DIFFICULTY = DIFFICULTY,
-	CARRY_LIMITS = CARRY_LIMITS,
+	LOBBY = LOBBY,
+	CLASSES = CLASSES,
+	CLASS_ORDER = CLASS_ORDER,
 	DAILY_REWARDS = DAILY_REWARDS,
-	CLASS_PRICES = CLASS_PRICES,
+	COSMETICS = COSMETICS,
 	ROBUX = ROBUX,
 }
 

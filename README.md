@@ -2,7 +2,7 @@
 
 Working title: **Bank-o-Robux**. Repo name: ROB THE CASINO.
 
-**Current status:** Project setup in progress. Nothing is playable yet. Milestone 1 has not started.
+**Current status:** Milestone 1 (lobby foundation) code is written. Headless server tests pass (43/43). The done-when still needs a two-account test in Roblox Studio with a real DataStore before the milestone box is ticked. No run gameplay exists yet.
 
 ## What it is
 
@@ -52,11 +52,32 @@ Bank-o-Robux is a co-op casino heist game for 1 to 5 players on Roblox.
 - Full design document: [docs/DESIGN.md](docs/DESIGN.md)
 - Milestone plan and open questions: [docs/ROADMAP.md](docs/ROADMAP.md)
 
+### Milestone 1 wiring
+
+- `src/server/ProfileService.luau` loads and saves profiles with DataStore `UpdateAsync`, retry and backoff, a session lock (separate lock DataStore with a TTL), and schema versioning. A save from a newer schema version is never overwritten.
+- `src/server/ProfileSchema.luau`, `DailyRewards.luau`, `ClassShop.luau`, and `CosmeticShop.luau` hold the pure rules. `LobbyService.luau` holds the in-memory lobbies.
+- `src/server/main.server.luau` creates two remotes in `ReplicatedStorage.BankORobuxNet` (`BankORobuxRequest`, `BankORobuxStateChanged`), handles every request on the server, and pushes state to clients.
+- `src/client/main.client.luau` builds the UI in code: `LobbyUI.luau` (menu, lobby browser, lobby room, classes, daily reward, cosmetics), `UIKit.luau`, and `Theme.luau`.
+- Robux prices are placeholders. All Robux product IDs are 0, so no Robux purchase is possible yet. The server refuses each Robux request with a reason and changes nothing.
+
+### Tests
+
+The server modules run headlessly with the official Luau CLI. The runner bundles the real module sources with a small Roblox shim (mock `script` tree, fake DataStore, fake clock, fake wait).
+
+```sh
+# Needs `luau` in PATH, or set LUAU_BIN to the full path of the Luau CLI
+node tests/run.mjs
+```
+
+The suite covers profiles, DataStore retries and backoff, the session lock, schema migration, newer-save protection, failed-save rollback, daily rewards (same day, streak, cap, missed day, UTC midnight), class purchases and selection rules, cosmetics refusals, and all lobby rules.
+
+What the headless tests do not cover: the Roblox UI in Studio, real Roblox DataStore behavior, and a real two-account session.
+
 ## Roadmap
 
 | Milestone | Done when | Done |
 |---|---|---|
-| Milestone 1: Lobby foundation | Two test accounts can create, browse, join, and leave a lobby, and currency and daily rewards persist across sessions. | [ ] |
+| Milestone 1: Lobby foundation | Two test accounts can create, browse, join, and leave a lobby, and currency and daily rewards persist across sessions. | Code done, Studio two-account check pending |
 | Milestone 2: Run template and layout | Each new run produces a different valid layout, and the vault is always deep and the van always reachable. | [ ] |
 | Milestone 3: Infiltration | A player can enter, reach the vault wing, and see detection and heat update, and a spotted player triggers the chase phase. | [ ] |
 | Milestone 4: Extraction and payout | A full run ends with correct payouts and a test suite confirms each payout tier. | [ ] |

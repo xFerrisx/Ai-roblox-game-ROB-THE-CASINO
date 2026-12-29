@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   check:
-    name: Lint, syntax, and format check
+    name: Lint, types, syntax, format, and tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,8 +27,9 @@ jobs:
         run: |
           curl -fsSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.663/luau-ubuntu.zip
           unzip -q luau.zip -d luau-bin
+          sudo mv luau-bin/luau /usr/local/bin/luau
           sudo mv luau-bin/luau-compile /usr/local/bin/luau-compile
-          sudo chmod +x /usr/local/bin/luau-compile
+          sudo chmod +x /usr/local/bin/luau /usr/local/bin/luau-compile
           luau-compile --help | head -n 1
 
       - name: Install StyLua
@@ -38,6 +39,22 @@ jobs:
           sudo mv stylua-bin/stylua /usr/local/bin/stylua
           sudo chmod +x /usr/local/bin/stylua
           stylua --version
+
+      - name: Install Rojo
+        run: |
+          curl -fsSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip
+          unzip -q rojo.zip -d rojo-bin
+          sudo mv rojo-bin/rojo /usr/local/bin/rojo
+          sudo chmod +x /usr/local/bin/rojo
+          rojo --version
+
+      - name: Install luau-lsp and Roblox definitions
+        run: |
+          curl -fsSL -o luau-lsp.zip https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-linux-x86_64.zip
+          unzip -q luau-lsp.zip -d luau-lsp-bin
+          sudo mv luau-lsp-bin/luau-lsp /usr/local/bin/luau-lsp
+          sudo chmod +x /usr/local/bin/luau-lsp
+          curl -fsSL -o "$RUNNER_TEMP/globalTypes.d.luau" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
 
       - name: Lint with selene
         run: selene src
@@ -50,5 +67,17 @@ jobs:
             luau-compile "$file" > /dev/null
           done < <(find src -type f -name "*.luau" | sort)
 
+      - name: Type check with luau-lsp (strict, Roblox definitions)
+        run: |
+          set -euo pipefail
+          rojo sourcemap default.project.json -o "$RUNNER_TEMP/sourcemap.json"
+          luau-lsp analyze \
+            --definitions="$RUNNER_TEMP/globalTypes.d.luau" \
+            --sourcemap="$RUNNER_TEMP/sourcemap.json" \
+            src
+
       - name: Check formatting with StyLua
-        run: stylua --check src
+        run: stylua --check src tests
+
+      - name: Run headless server tests
+        run: node tests/run.mjs

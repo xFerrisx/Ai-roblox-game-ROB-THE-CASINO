@@ -2,20 +2,22 @@
 
 Source: `docs/DESIGN.md` sections 9 and 12.
 
-All milestones are open. No gameplay code has started yet. Only project setup is done.
+Milestone 1 code is written and its headless server tests pass. The Milestone 1 box stays open until the done-when is checked in Roblox Studio with two accounts. No other milestone has started.
 
 ## Milestones
 
 Each milestone ends in a playable or testable state.
 
-- [ ] **Milestone 1: Lobby foundation**
-  - Lobby browser with capacity badges.
-  - Lobby creation with max player count and public/private visibility.
-  - Host-locked difficulty selection.
-  - Money and Robux balance display, with DataStore persistence.
-  - Robber as the default class. Class purchase flow with placeholder prices.
-  - Daily rewards with streak (placeholder amounts).
-  - Cosmetics shop with placeholder items (Robux-priced).
+- [ ] **Milestone 1: Lobby foundation** (code done; Studio two-account check pending)
+  - Lobby browser with capacity badges. Done.
+  - Lobby creation with max player count and public/private visibility. Done.
+  - Host-locked difficulty selection. Done.
+  - Money balance display, with DataStore persistence. Done (money only; no Robux wallet display).
+  - Robber as the default class. Class purchase flow with placeholder prices. Done (money buys; Robux IDs are 0 and refused).
+  - Daily rewards with streak (placeholder amounts). Done.
+  - Cosmetics shop with placeholder items (Robux-priced). Done (placeholder screen; nothing purchasable yet).
+  - Headless server tests: 43/43 pass (`node tests/run.mjs`).
+  - Still to check in Studio: two real accounts create, browse, join, and leave a lobby; money and daily rewards persist across sessions with a real DataStore.
   - **Done when:** Two test accounts can create, browse, join, and leave a lobby, and currency and daily rewards persist across sessions.
 
 - [ ] **Milestone 2: Run template and layout**
