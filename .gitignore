@@ -1,0 +1,26 @@
+# Rojo build output
+/*.rbxl
+/*.rbxlx
+/build/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Local toolchain folders
+/.rokit/
+/.aftman/
+/.wally/
+
+# Editors
+.vscode/
+.idea/
+*.code-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local environment files
+.env
+.env.local

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, syntax, and format check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install selene
+        run: |
+          curl -fsSL -o selene.zip https://github.com/Kampfkarren/selene/releases/download/0.28.0/selene-0.28.0-linux.zip
+          unzip -q selene.zip -d selene-bin
+          sudo mv selene-bin/selene /usr/local/bin/selene
+          sudo chmod +x /usr/local/bin/selene
+          selene --version
+
+      - name: Install Luau
+        run: |
+          curl -fsSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.663/luau-ubuntu.zip
+          unzip -q luau.zip -d luau-bin
+          sudo mv luau-bin/luau-compile /usr/local/bin/luau-compile
+          sudo chmod +x /usr/local/bin/luau-compile
+          luau-compile --help | head -n 1
+
+      - name: Install StyLua
+        run: |
+          curl -fsSL -o stylua.zip https://github.com/JohnnyMorganz/StyLua/releases/download/v2.0.2/stylua-linux-x86_64.zip
+          unzip -q stylua.zip -d stylua-bin
+          sudo mv stylua-bin/stylua /usr/local/bin/stylua
+          sudo chmod +x /usr/local/bin/stylua
+          stylua --version
+
+      - name: Lint with selene
+        run: selene src
+
+      - name: Check Luau syntax
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            echo "Checking $file"
+            luau-compile "$file" > /dev/null
+          done < <(find src -type f -name "*.luau" | sort)
+
+      - name: Check formatting with StyLua
+        run: stylua --check src
