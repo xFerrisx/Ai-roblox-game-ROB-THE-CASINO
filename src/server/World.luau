@@ -26,6 +26,7 @@ local STATION_MATERIALS: { [string]: Enum.Material } = {
 	daily = Enum.Material.Metal,
 	cosmetics = Enum.Material.SmoothPlastic,
 	startRun = Enum.Material.Metal,
+	supply = Enum.Material.Metal,
 }
 
 local function makePart(
@@ -65,6 +66,150 @@ local function addPointLight(
 	light.Parent = parent
 end
 
+-- Adds interactive stations (part, gold glow strip, ProximityPrompt) to a new Stations folder.
+local function buildStations(stationsFolder: Folder, stations: { any })
+	local palette = Hideout.PALETTE
+	for _, station in ipairs(stations) do
+		local stationPart = makePart(
+			stationsFolder,
+			station.name,
+			Vector3.new(station.sx, station.sy, station.sz),
+			Vector3.new(station.x, station.y, station.z),
+			station.rgb,
+			STATION_MATERIALS[station.id],
+			true
+		)
+		stationPart:SetAttribute("StationId", station.id)
+		makePart(
+			stationsFolder,
+			station.name .. "Glow",
+			Vector3.new(station.sx * 0.8, 0.18, 0.12),
+			Vector3.new(
+				station.x,
+				station.y + station.sy / 2 - 0.3,
+				station.z + station.front * (station.sz / 2 + 0.06)
+			),
+			palette.gold,
+			Enum.Material.Neon,
+			false
+		)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "Prompt"
+		prompt.ActionText = station.actionText
+		prompt.ObjectText = station.objectText
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+		prompt.HoldDuration = Config.HIDEOUT.PROMPT_HOLD_SECONDS
+		prompt.MaxActivationDistance = Config.HIDEOUT.PROMPT_MAX_DISTANCE
+		prompt.RequiresLineOfSight = false
+		prompt.Style = Enum.ProximityPromptStyle.Default
+		prompt.Parent = stationPart
+	end
+end
+
+-- Builds the underground tunnel pieces into the model. Used when Config.HIDEOUT.USE_TUNNEL is on.
+local function buildTunnel(model: Model): CFrame
+	local tunnel = Hideout.TUNNEL
+	local palette = Hideout.PALETTE
+	local stationsFolder = Instance.new("Folder")
+	stationsFolder.Name = Hideout.STATIONS_FOLDER_NAME
+	stationsFolder.Parent = model
+	for _, piece in ipairs(Hideout.tunnelPieces()) do
+		local rgb = palette.charcoal
+		local material = Enum.Material.Concrete
+		if piece.role == "floor" then
+			rgb = palette.blackMarble
+			material = Enum.Material.Slate
+		elseif piece.role == "door" then
+			rgb = palette.charcoalLight
+			material = Enum.Material.Metal
+		elseif piece.role == "sign" then
+			rgb = palette.alarmRedDark
+			material = Enum.Material.Neon
+		elseif piece.role == "alcove" then
+			rgb = palette.deepBlueLight
+			material = Enum.Material.Wood
+		end
+		local part = makePart(
+			model,
+			piece.name,
+			Vector3.new(piece.size[1], piece.size[2], piece.size[3]),
+			Vector3.new(piece.pos[1], piece.pos[2], piece.pos[3]),
+			rgb,
+			material,
+			piece.role ~= "sign"
+		)
+		if piece.role == "door" and string.sub(piece.name, 1, 4) == "Door" then
+			-- Lobby door: a prompt that opens the lobby browser, shown as its size.
+			local capacity = tonumber(string.sub(piece.name, 5))
+			part:SetAttribute("LobbyCapacity", capacity)
+			part:SetAttribute("StationId", "jobBoard")
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "Prompt"
+			prompt.ActionText = "OPEN LOBBIES"
+			prompt.ObjectText = "Lobby 0/" .. tostring(capacity)
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+			prompt.HoldDuration = Config.HIDEOUT.PROMPT_HOLD_SECONDS
+			prompt.MaxActivationDistance = Config.HIDEOUT.PROMPT_MAX_DISTANCE
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = part
+			part.Parent = stationsFolder
+		elseif piece.role == "sign" then
+			-- Live sign: a SurfaceGui label facing down the hall, updated from lobby state.
+			local capacity = tonumber(string.sub(piece.name, 5))
+			part:SetAttribute("LobbyCapacity", capacity)
+			local side = -1
+			for _, door in ipairs(tunnel.lobbyDoors) do
+				if door.capacity == capacity then
+					side = door.side
+				end
+			end
+			local gui = Instance.new("SurfaceGui")
+			gui.Name = "Label"
+			gui.Face = if side == -1 then Enum.NormalId.Right else Enum.NormalId.Left
+			gui.Parent = part
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromScale(1, 1)
+			label.BackgroundTransparency = 1
+			label.Text = "0/" .. tostring(capacity)
+			label.TextScaled = true
+			label.TextColor3 = Color3.fromRGB(palette.gold[1], palette.gold[2], palette.gold[3])
+			label.Font = Enum.Font.GothamBold
+			label.Parent = gui
+			part.Parent = stationsFolder
+		end
+	end
+	buildStations(stationsFolder, tunnel.stations)
+	for index, lamp in ipairs(tunnel.lamps) do
+		local bulb = makePart(
+			model,
+			"TunnelLamp" .. index,
+			Vector3.new(0.6, 0.6, 0.6),
+			Vector3.new(lamp.x, lamp.y, lamp.z),
+			lamp.rgb,
+			Enum.Material.Neon,
+			false
+		)
+		addPointLight(bulb, lamp.rgb, lamp.range, lamp.brightness)
+	end
+	-- Spawn pad in the hub. Stations are added to the tunnel in a later step.
+	local spawnPart = Instance.new("SpawnLocation")
+	spawnPart.Name = Hideout.SPAWN_NAME
+	spawnPart.Anchored = true
+	spawnPart.CanCollide = true
+	spawnPart.Neutral = true
+	spawnPart.Duration = 0
+	spawnPart.Enabled = true
+	spawnPart.Size = Vector3.new(4, 0.5, 4)
+	spawnPart.Position = Vector3.new(0, 0.25, tunnel.hub.z)
+	spawnPart.Color = Color3.fromRGB(palette.goldDark[1], palette.goldDark[2], palette.goldDark[3])
+	spawnPart.Material = Enum.Material.SmoothPlastic
+	spawnPart.Parent = model
+	model.PrimaryPart = spawnPart
+	return CFrame.new(0, 4.75, tunnel.hub.z)
+end
+
 -- Builds the hideout in Workspace and returns the spawn CFrame for fall resets.
 function World.build(): CFrame
 	local old = Workspace:FindFirstChild(Hideout.MODEL_NAME)
@@ -87,6 +232,11 @@ function World.build(): CFrame
 	local model = Instance.new("Model")
 	model.Name = Hideout.MODEL_NAME
 	model.Parent = Workspace
+
+	if Config.HIDEOUT.USE_TUNNEL then
+		spawnCFrame = buildTunnel(model)
+		return spawnCFrame
+	end
 
 	local floor = Hideout.FLOOR
 	local wall = Hideout.WALL
@@ -241,46 +391,10 @@ function World.build(): CFrame
 		false
 	)
 
-	-- Interactive stations, each with a ProximityPrompt and a gold glow strip.
 	local stationsFolder = Instance.new("Folder")
 	stationsFolder.Name = Hideout.STATIONS_FOLDER_NAME
 	stationsFolder.Parent = model
-	for _, station in ipairs(Hideout.STATIONS) do
-		local stationPart = makePart(
-			stationsFolder,
-			station.name,
-			Vector3.new(station.sx, station.sy, station.sz),
-			Vector3.new(station.x, station.y, station.z),
-			station.rgb,
-			STATION_MATERIALS[station.id],
-			true
-		)
-		stationPart:SetAttribute("StationId", station.id)
-		makePart(
-			stationsFolder,
-			station.name .. "Glow",
-			Vector3.new(station.sx * 0.8, 0.18, 0.12),
-			Vector3.new(
-				station.x,
-				station.y + station.sy / 2 - 0.3,
-				station.z + station.front * (station.sz / 2 + 0.06)
-			),
-			palette.gold,
-			Enum.Material.Neon,
-			false
-		)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "Prompt"
-		prompt.ActionText = station.actionText
-		prompt.ObjectText = station.objectText
-		prompt.KeyboardKeyCode = Enum.KeyCode.E
-		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-		prompt.HoldDuration = Config.HIDEOUT.PROMPT_HOLD_SECONDS
-		prompt.MaxActivationDistance = Config.HIDEOUT.PROMPT_MAX_DISTANCE
-		prompt.RequiresLineOfSight = false
-		prompt.Style = Enum.ProximityPromptStyle.Default
-		prompt.Parent = stationPart
-	end
+	buildStations(stationsFolder, Hideout.STATIONS)
 
 	-- Spawn pad on the floor.
 	local spawnData = Hideout.SPAWN

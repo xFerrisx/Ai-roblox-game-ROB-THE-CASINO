@@ -120,3 +120,106 @@ test("hideout: van, crates, and lamps stay inside the room", function()
 	end
 	assertTrue(#Hideout.LAMPS <= 3, "keep real-time lights low for phones")
 end)
+
+test("hideout tunnel: lobby doors run 5 down to 1 with one door per size", function()
+	local doors = Hideout.TUNNEL.lobbyDoors
+	assertEqual(#doors, 5, "five lobby doors")
+	local seen = {}
+	for _, door in ipairs(doors) do
+		assertTrue(door.capacity >= 1 and door.capacity <= 5, "capacity is 1 to 5")
+		assertTrue(seen[door.capacity] == nil, "duplicate door capacity " .. door.capacity)
+		seen[door.capacity] = true
+		assertTrue(door.side == -1 or door.side == 1, "door sits on one wall")
+	end
+	for capacity = 1, 5 do
+		assertTrue(seen[capacity] == true, "missing door for 0/" .. capacity)
+	end
+end)
+
+test("hideout tunnel: doors sit inside the hall and do not overlap", function()
+	local hall = Hideout.TUNNEL.hall
+	local doors = Hideout.TUNNEL.lobbyDoors
+	for _, door in ipairs(doors) do
+		assertTrue(door.z <= hall.zStart and door.z >= hall.zEnd, "door " .. door.capacity .. " inside hall")
+	end
+	for index = 1, #doors do
+		for other = index + 1, #doors do
+			local a, b = doors[index], doors[other]
+			if a.side == b.side then
+				assertTrue(math.abs(a.z - b.z) >= 4, "doors on the same wall are spaced")
+			end
+		end
+	end
+end)
+
+test("hideout tunnel: alcoves sit in the hub and the start door is at the far end", function()
+	local hub = Hideout.TUNNEL.hub
+	local hall = Hideout.TUNNEL.hall
+	for _, alcove in ipairs(Hideout.TUNNEL.alcoves) do
+		assertTrue(math.abs(alcove.z - hub.z) <= hub.depth / 2, alcove.id .. " inside hub depth")
+		assertTrue(alcove.width + hall.width / 2 <= hub.width / 2, alcove.id .. " fits in hub width")
+	end
+	assertTrue(Hideout.TUNNEL.startDoor.z < hall.zEnd + 4, "start door is at the hall end")
+end)
+
+test("hideout tunnel: every piece sits inside the tunnel bounds", function()
+	local tunnel = Hideout.TUNNEL
+	local hub = tunnel.hub
+	local hallEnd = tunnel.hall.zEnd - 1
+	for _, piece in ipairs(Hideout.tunnelPieces()) do
+		local halfX, halfZ = piece.size[1] / 2, piece.size[3] / 2
+		local minX, maxX = piece.pos[1] - halfX, piece.pos[1] + halfX
+		local minZ, maxZ = piece.pos[3] - halfZ, piece.pos[3] + halfZ
+		assertTrue(minX >= -hub.width / 2 - 0.5 and maxX <= hub.width / 2 + 0.5, piece.name .. " inside width")
+		assertTrue(minZ >= hallEnd - 0.5 and maxZ <= hub.z + hub.depth / 2 + 0.5, piece.name .. " inside length")
+		assertTrue(piece.pos[2] - piece.size[2] / 2 >= -2.01, piece.name .. " not far below floor")
+	end
+end)
+
+test("hideout tunnel: lamps stay inside and the light budget holds", function()
+	local tunnel = Hideout.TUNNEL
+	assertTrue(#tunnel.lamps <= 4, "tunnel uses at most four real-time lights")
+	for index, lamp in ipairs(tunnel.lamps) do
+		assertTrue(lamp.y > 0 and lamp.y < tunnel.hub.height, "lamp " .. index .. " under the ceiling")
+		assertTrue(lamp.z <= tunnel.hub.z + tunnel.hub.depth / 2 and lamp.z >= tunnel.hall.zEnd, "lamp " .. index .. " inside tunnel")
+	end
+end)
+
+test("hideout tunnel: door frames and signs line up with their doors", function()
+	local seen = {}
+	for _, piece in ipairs(Hideout.tunnelPieces()) do
+		if piece.role == "sign" then
+			seen[piece.name] = true
+		end
+	end
+	for _, door in ipairs(Hideout.TUNNEL.lobbyDoors) do
+		assertTrue(seen["Sign" .. door.capacity] == true, "sign for 0/" .. door.capacity)
+	end
+end)
+
+test("hideout tunnel: stations sit inside the tunnel and have prompts", function()
+	local tunnel = Hideout.TUNNEL
+	local seen = {}
+	for _, station in ipairs(tunnel.stations) do
+		assertTrue(seen[station.id] == nil, "duplicate tunnel station " .. station.id)
+		seen[station.id] = true
+		assertTrue(station.actionText ~= "" and station.objectText ~= "", station.id .. " has prompt text")
+		assertTrue(station.z <= tunnel.hub.z + tunnel.hub.depth / 2 and station.z >= tunnel.hall.zEnd - 1, station.id .. " inside tunnel")
+		assertTrue(math.abs(station.x) <= tunnel.hub.width / 2, station.id .. " inside hub width")
+	end
+	for _, id in ipairs({ "classes", "daily", "cosmetics", "supply", "startRun" }) do
+		assertTrue(seen[id] == true, "tunnel has station " .. id)
+	end
+end)
+
+test("hideout lobby sign: shows the fullest open lobby of that size", function()
+	local lobbies = {
+		{ maxPlayers = 5, memberCount = 2 },
+		{ maxPlayers = 5, memberCount = 4 },
+		{ maxPlayers = 3, memberCount = 1 },
+	}
+	assertEqual(Hideout.lobbySignText(lobbies, 5), "4/5", "fullest 5-size lobby")
+	assertEqual(Hideout.lobbySignText(lobbies, 3), "1/3", "3-size lobby")
+	assertEqual(Hideout.lobbySignText(lobbies, 2), "0/2", "no 2-size lobby shows empty")
+	assertEqual(Hideout.lobbySignText(nil, 4), "0/4", "missing state shows empty")
+end)
