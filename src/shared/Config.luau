@@ -281,6 +281,21 @@ local COSMETICS: Types.CosmeticsConfig = {
 	},
 }
 
+-- Physical hideout settings. Geometry and colors live in src/shared/Hideout.luau.
+local HIDEOUT = {
+	-- Parts that fall below this height are removed by Roblox. Keep it well below the floor.
+	FALLEN_PARTS_DESTROY_HEIGHT = -80,
+	-- A character below this height is put back on the spawn instead of falling forever.
+	FALL_RESET_HEIGHT = -20,
+	-- How often the server checks each character for a fall.
+	FALL_CHECK_SECONDS = 0.5,
+	-- ProximityPrompt distance. Big enough to read and use on a phone.
+	PROMPT_MAX_DISTANCE = 10,
+	PROMPT_HOLD_SECONDS = 0,
+	-- Walking farther than this from the station closes its screen.
+	PROMPT_CLOSE_DISTANCE = 13,
+}
+
 -- Robux purchases. Convenience and cosmetics only. Robux never changes the payout.
 -- ALL Robux prices and product IDs are placeholders set to 0 until the user gives real ones.
 local ROBUX: Types.RobuxSettings = {
@@ -289,7 +304,7 @@ local ROBUX: Types.RobuxSettings = {
 }
 
 local Config = {
-	VERSION = "0.2.0",
+	VERSION = "0.3.0",
 
 	RUN = RUN,
 	DATA = DATA,
@@ -300,6 +315,7 @@ local Config = {
 	CLASS_ORDER = CLASS_ORDER,
 	DAILY_REWARDS = DAILY_REWARDS,
 	COSMETICS = COSMETICS,
+	HIDEOUT = HIDEOUT,
 	ROBUX = ROBUX,
 }
 

@@ -100,6 +100,7 @@ local function loadModule(path)
 end
 
 local Config = loadModule("src/shared/Config.luau")
+local Hideout = loadModule("src/shared/Hideout.luau")
 local DailyRewards = loadModule("src/server/DailyRewards.luau")
 local LobbyServiceModule = loadModule("src/server/LobbyService.luau")
 local ProfileServiceModule = loadModule("src/server/ProfileService.luau")

@@ -21,6 +21,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local ServerModules = script.Parent:WaitForChild("Server")
 local ProfileService = require(ServerModules:WaitForChild("ProfileService"))
 local LobbyService = require(ServerModules:WaitForChild("LobbyService"))
+local World = require(ServerModules:WaitForChild("World"))
 
 local LOG_PREFIX = "[Bank-o-Robux]"
 
@@ -58,6 +59,9 @@ local lobbyService = LobbyService.new({
 	now = os.time,
 	random = math.random,
 })
+
+-- Build the physical hideout (floor, walls, spawn, stations) before any player joins.
+World.build()
 
 -- Maps a player's UserId to the Player object, for state pushes.
 local playersById: { [number]: Player } = {}
@@ -224,6 +228,22 @@ end
 
 -- Player lifecycle
 
+-- Fall safety: put a character back on the spawn pad if it falls below the map.
+local function guardCharacter(player: Player, character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if root == nil then
+		return
+	end
+	task.spawn(function()
+		while player.Parent ~= nil and character.Parent ~= nil do
+			if World.isFallen(character) then
+				World.resetCharacter(character)
+			end
+			task.wait(Config.HIDEOUT.FALL_CHECK_SECONDS)
+		end
+	end)
+end
+
 local function onPlayerAdded(player: Player)
 	playersById[player.UserId] = player
 	local profile, reason = profileService:loadProfile(player.UserId)
@@ -249,6 +269,12 @@ local function onPlayerAdded(player: Player)
 	log(string.format("loaded profile for %s (%d): $%d", player.Name, player.UserId, profile.money))
 	pushStateTo(player)
 	pushStateToAll()
+	player.CharacterAdded:Connect(function(character: Model)
+		guardCharacter(player, character)
+	end)
+	if player.Character ~= nil then
+		task.spawn(guardCharacter, player, player.Character)
+	end
 end
 
 local function onPlayerRemoving(player: Player)

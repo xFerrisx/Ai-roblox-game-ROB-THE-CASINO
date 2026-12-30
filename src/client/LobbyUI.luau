@@ -6,7 +6,11 @@
 	Gritty dim casino style: charcoal, deep blue, black marble, red alarm accents,
 	warm gold for money.
 
-	Screens: Main menu, Lobby browser, Lobby room, Classes, Daily reward, Cosmetics.
+	The world behind the UI is the physical crew hideout. Screens open over it
+	from ProximityPrompt stations, and Close (or walking away) hides them again.
+	The top bar with the money display is always visible.
+
+	Screens: Lobby browser, Lobby room, Classes, Daily reward, Cosmetics.
 	The client only displays state and sends requests. The server owns all state.
 ]]
 
@@ -25,8 +29,10 @@ function LobbyUI.new(options: any): any
 	self.request = options.request
 	self.playerGui = options.playerGui
 	self.state = nil
-	self.currentScreen = "menu"
+	self.currentScreen = "closed"
 	self.selectedCosmeticCategory = self.config.COSMETICS.CATEGORIES[1]
+	-- Optional listener set by the client entry. Called after every new state.
+	self.onStateChanged = function(_state: any) end
 
 	-- Create lobby form values. The server checks them again.
 	self.formMaxPlayers = self.config.LOBBY.DEFAULT_MAX_PLAYERS
@@ -36,7 +42,7 @@ function LobbyUI.new(options: any): any
 	self.screens = {}
 	self.toastToken = 0
 	self:_build()
-	self:_show("menu")
+	self:_show("closed")
 	return self
 end
 
@@ -54,7 +60,7 @@ function LobbyUI._build(self: any)
 	local root = Instance.new("Frame")
 	root.Name = "Root"
 	root.Size = UDim2.fromScale(1, 1)
-	root.BackgroundColor3 = Theme.background
+	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
 	root.Parent = gui
 	self.root = root
@@ -111,7 +117,40 @@ function LobbyUI._build(self: any)
 	content.Parent = root
 	self.content = content
 
-	self:_buildMenu()
+	-- Dim layer shown only while a screen is open, so the hideout stays visible.
+	local dimmer = Instance.new("Frame")
+	dimmer.Name = "Dimmer"
+	dimmer.Size = UDim2.fromScale(1, 1)
+	dimmer.BackgroundColor3 = Theme.background
+	dimmer.BackgroundTransparency = 0.25
+	dimmer.BorderSizePixel = 0
+	dimmer.Visible = false
+	dimmer.ZIndex = 0
+	dimmer.Parent = content
+	self.dimmer = dimmer
+
+	-- Small hint panel shown while no screen is open.
+	self.hintPanel = UIKit.panel({
+		Name = "HintPanel",
+		Size = UDim2.new(0.9, 0, 0, 40),
+		Position = UDim2.new(0.5, 0, 0, 76),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Color = Theme.background,
+		StrokeColor = Theme.goldDark,
+		Parent = root,
+		ZIndex = 6,
+	})
+	self.hintLabel = UIKit.label({
+		Name = "Hint",
+		Text = "Walk to a station and press E to open it. On mobile, tap the prompt.",
+		Size = UDim2.new(1, -20, 1, 0),
+		Position = UDim2.new(0, 10, 0, 0),
+		TextSize = 15,
+		Color = Theme.text,
+		Parent = self.hintPanel,
+		ZIndex = 7,
+	})
+
 	self:_buildBrowser()
 	self:_buildRoom()
 	self:_buildClasses()
@@ -136,8 +175,8 @@ end
 function LobbyUI._makeHeader(self: any, screen: Frame, title: string, withBack: boolean)
 	if withBack then
 		UIKit.button({
-			Name = "Back",
-			Text = "< Back",
+			Name = "Close",
+			Text = "CLOSE",
 			Size = UDim2.new(0, 110, 0, 44),
 			Position = UDim2.new(0, 12, 0, 8),
 			TextSize = 16,
@@ -145,7 +184,7 @@ function LobbyUI._makeHeader(self: any, screen: Frame, title: string, withBack: 
 			StrokeColor = Theme.panelRaised,
 			Parent = screen,
 			OnClick = function()
-				self:_show("menu")
+				self:closeScreen()
 			end,
 		})
 	end
@@ -158,127 +197,6 @@ function LobbyUI._makeHeader(self: any, screen: Frame, title: string, withBack: 
 		TextSize = 22,
 		Color = Theme.text,
 		Font = Theme.fontBold,
-		Parent = screen,
-	})
-end
-
--- Menu
-
-function LobbyUI._buildMenu(self: any)
-	local screen = self:_makeScreen("menu")
-
-	local logoPanel = UIKit.panel({
-		Name = "LogoPanel",
-		Size = UDim2.new(0.9, 0, 0, 150),
-		Position = UDim2.new(0.5, 0, 0.5, -190),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Color = Theme.deepBlue,
-		StrokeColor = Theme.goldDark,
-		Corner = 8,
-		Parent = screen,
-	})
-	UIKit.label({
-		Name = "Logo",
-		Text = "BANK-O-ROBUX",
-		Size = UDim2.new(1, -20, 0, 56),
-		Position = UDim2.new(0, 10, 0, 22),
-		TextSize = 40,
-		Color = Theme.gold,
-		Font = Theme.fontBold,
-		Parent = logoPanel,
-	})
-	UIKit.label({
-		Name = "Tagline",
-		Text = "CO-OP CASINO HEIST  -  1 TO 5 PLAYERS",
-		Size = UDim2.new(1, -20, 0, 28),
-		Position = UDim2.new(0, 10, 0, 84),
-		TextSize = 16,
-		Color = Theme.textDim,
-		Font = Theme.fontBold,
-		Parent = logoPanel,
-	})
-	UIKit.label({
-		Name = "AlarmLine",
-		Text = "ROB THE CASINO",
-		Size = UDim2.new(1, -20, 0, 24),
-		Position = UDim2.new(0, 10, 0, 116),
-		TextSize = 14,
-		Color = Theme.alarmRed,
-		Font = Theme.fontBold,
-		Parent = logoPanel,
-	})
-
-	local menuList = Instance.new("Frame")
-	menuList.Name = "MenuButtons"
-	menuList.Size = UDim2.new(0.9, 0, 0, 4 * 58)
-	menuList.Position = UDim2.new(0.5, 0, 0.5, 60)
-	menuList.AnchorPoint = Vector2.new(0.5, 0)
-	menuList.BackgroundTransparency = 1
-	menuList.Parent = screen
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = menuList
-
-	UIKit.button({
-		Name = "Play",
-		Text = "PLAY",
-		Size = UDim2.new(1, 0, 0, 54),
-		TextSize = 22,
-		Color = Theme.alarmRedDark,
-		StrokeColor = Theme.alarmRed,
-		LayoutOrder = 1,
-		Parent = menuList,
-		OnClick = function()
-			if self.state ~= nil and self.state.lobby ~= nil then
-				self:_show("room")
-			else
-				self:_show("browser")
-			end
-		end,
-	})
-	UIKit.button({
-		Name = "Classes",
-		Text = "CLASSES",
-		Size = UDim2.new(1, 0, 0, 54),
-		TextSize = 20,
-		LayoutOrder = 2,
-		Parent = menuList,
-		OnClick = function()
-			self:_show("classes")
-		end,
-	})
-	UIKit.button({
-		Name = "Daily",
-		Text = "DAILY REWARD",
-		Size = UDim2.new(1, 0, 0, 54),
-		TextSize = 20,
-		LayoutOrder = 3,
-		Parent = menuList,
-		OnClick = function()
-			self:_show("daily")
-		end,
-	})
-	UIKit.button({
-		Name = "Cosmetics",
-		Text = "COSMETICS",
-		Size = UDim2.new(1, 0, 0, 54),
-		TextSize = 20,
-		LayoutOrder = 4,
-		Parent = menuList,
-		OnClick = function()
-			self:_show("cosmetics")
-		end,
-	})
-
-	self.menuStatusLabel = UIKit.label({
-		Name = "MenuStatus",
-		Text = "",
-		Size = UDim2.new(0.9, 0, 0, 24),
-		Position = UDim2.new(0.5, 0, 1, -32),
-		AnchorPoint = Vector2.new(0.5, 1),
-		TextSize = 14,
-		Color = Theme.textDim,
 		Parent = screen,
 	})
 end
@@ -877,28 +795,67 @@ function LobbyUI._send(self: any, action: string, payload: any): any
 	return result
 end
 
--- Shows one screen and hides the others.
+-- Shows one screen and hides the others. "closed" hides every screen.
 function LobbyUI._show(self: any, screenName: string)
 	self.currentScreen = screenName
+	local isOpen = screenName ~= "closed"
 	for name, frame in pairs(self.screens :: { [string]: any }) do
 		frame.Visible = name == screenName
 	end
+	if self.dimmer ~= nil then
+		self.dimmer.Visible = isOpen
+	end
+	if self.hintPanel ~= nil then
+		self.hintPanel.Visible = not isOpen
+	end
 	self:_refresh()
+end
+
+-- Hides the open screen. The player stays in the hideout.
+function LobbyUI.closeScreen(self: any)
+	if self.currentScreen ~= "closed" then
+		self:_show("closed")
+	end
+end
+
+-- Opens the screen for a hideout station. Display only.
+function LobbyUI.openStation(self: any, stationId: string)
+	if stationId == "jobBoard" then
+		if self.state ~= nil and self.state.lobby ~= nil then
+			self:_show("room")
+		else
+			self:_show("browser")
+		end
+	elseif stationId == "classes" then
+		self:_show("classes")
+	elseif stationId == "daily" then
+		self:_show("daily")
+	elseif stationId == "cosmetics" then
+		self:_show("cosmetics")
+	elseif stationId == "startRun" then
+		self:closeScreen()
+		self:showMessage(
+			"Start run is coming in Milestone 2. The casino heist map is not built yet.",
+			false
+		)
+	end
 end
 
 function LobbyUI.setState(self: any, state: any)
 	if type(state) ~= "table" then
 		return
 	end
+	local wasInLobby = self.state ~= nil and self.state.lobby ~= nil
+	local nowInLobby = state.lobby ~= nil
 	self.state = state
-	-- If the player left or was removed from a lobby, leave the room screen.
-	if self.currentScreen == "room" and state.lobby == nil then
-		self.currentScreen = "browser"
-		for name, frame in pairs(self.screens :: { [string]: any }) do
-			frame.Visible = name == "browser"
-		end
+	-- If the player left or was removed from a lobby, close the room screen.
+	if self.currentScreen == "room" and not nowInLobby then
+		self:_show("closed")
+	elseif nowInLobby and not wasInLobby and self.currentScreen == "browser" then
+		self:_show("room")
 	end
 	self:_refresh()
+	self.onStateChanged(state)
 end
 
 -- Refreshes every visible dynamic part from the last server state.
@@ -910,15 +867,16 @@ function LobbyUI._refresh(self: any)
 	end
 	self.moneyLabel.Text = Theme.money(money)
 
-	if self.currentScreen == "menu" then
+	if self.currentScreen == "closed" then
 		if state == nil then
-			self.menuStatusLabel.Text = "Loading your profile..."
+			self.hintLabel.Text = "Loading your profile..."
 		elseif state.lobby ~= nil then
-			self.menuStatusLabel.Text = "In lobby "
+			self.hintLabel.Text = "In lobby "
 				.. tostring(state.lobby.capacity)
-				.. "  -  Press PLAY to return."
+				.. ". Go to the Job Board to see your crew."
 		else
-			self.menuStatusLabel.Text = "Not in a lobby. Press PLAY to find a crew."
+			self.hintLabel.Text =
+				"Walk to a station and press E to open it. On mobile, tap the prompt."
 		end
 		return
 	end

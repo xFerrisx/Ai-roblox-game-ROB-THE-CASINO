@@ -2,7 +2,7 @@
 
 Working title: **Bank-o-Robux**. Repo name: ROB THE CASINO.
 
-**Current status:** Milestone 1 (lobby foundation) code is written. Headless server tests pass (43/43). The done-when still needs a two-account test in Roblox Studio with a real DataStore before the milestone box is ticked. No run gameplay exists yet.
+**Current status:** Milestone 1 (lobby foundation) code is written. Headless server tests pass (49/49). The done-when still needs a two-account test in Roblox Studio with a real DataStore before the milestone box is ticked. No run gameplay exists yet. The only physical area is the crew hideout.
 
 ## What it is
 
@@ -53,6 +53,14 @@ Bank-o-Robux is a co-op casino heist game for 1 to 5 players on Roblox.
 - To play in Studio: see [docs/ROJO_SETUP.md](docs/ROJO_SETUP.md).
 - Full design document: [docs/DESIGN.md](docs/DESIGN.md)
 - Milestone plan and open questions: [docs/ROADMAP.md](docs/ROADMAP.md)
+
+### Hideout
+
+- `src/server/World.luau` builds the crew hideout in Workspace at server start from the layout data in `src/shared/Hideout.luau`. It is a dim basement under the casino: floor, four walls, ceiling, a parked van, crates, three lamps (warm gold and red alarm), and a spawn pad on the floor. All parts are anchored.
+- Five stations have a ProximityPrompt: Job Board (lobby browser, or the lobby room when in a lobby), Class Terminal (Classes), Daily Safe (Daily Reward, and the prompt shows if today is claimed), Cosmetics Rack (Cosmetics), and the garage door (shows a short message: start run comes in Milestone 2).
+- `src/client/HideoutStations.luau` wires the prompts to `LobbyUI`. Screens open over the hideout, the money bar stays visible, and Close or walking away hides the screen.
+- Fall safety: the spawn pad sits on the floor, other spawns are off, `FallenPartsDestroyHeight` is set low, and the server puts a character back on the spawn pad if it falls below the map.
+- There is no casino heist map yet. Milestone 2 adds the run and layout.
 
 ### Milestone 1 wiring
 

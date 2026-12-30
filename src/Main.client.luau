@@ -11,6 +11,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -18,6 +19,7 @@ local Net = require(Shared:WaitForChild("Net"))
 
 local ClientModules = script.Parent:WaitForChild("Client")
 local LobbyUI = require(ClientModules:WaitForChild("LobbyUI"))
+local HideoutStations = require(ClientModules:WaitForChild("HideoutStations"))
 
 local LOG_PREFIX = "[Bank-o-Robux]"
 
@@ -53,6 +55,17 @@ local ui = LobbyUI.new({
 stateEvent.OnClientEvent:Connect(function(state: any)
 	ui:setState(state)
 end)
+
+-- ProximityPrompt stations in the physical hideout open the UI screens.
+local stations = HideoutStations.new({
+	config = Config,
+	player = player,
+	workspace = Workspace,
+	ui = ui,
+})
+ui.onStateChanged = function(state: any)
+	stations:updateState(state)
+end
 
 -- Ask for the first state. The profile may still be loading on the server, so retry a few times.
 task.spawn(function()

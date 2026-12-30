@@ -15,6 +15,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const modulePaths = [
 	"src/shared/Types.luau",
 	"src/shared/Config.luau",
+	"src/shared/Hideout.luau",
 	"src/server/ProfileSchema.luau",
 	"src/server/DailyRewards.luau",
 	"src/server/ClassShop.luau",
@@ -27,6 +28,7 @@ const testParts = [
 	"tests/framework.luau",
 	"tests/cases_data.luau",
 	"tests/cases_lobby.luau",
+	"tests/cases_hideout.luau",
 ];
 
 function luaLongString(text) {
