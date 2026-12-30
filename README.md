@@ -51,6 +51,7 @@ Bank-o-Robux is a co-op casino heist game for 1 to 5 players on Roblox.
 - `src/client` holds client module scripts (folded into `StarterPlayerScripts.Client`).
 - `src/Main.server.luau` is the server entry (`ServerScriptService.Main`, a Script) and `src/Main.client.luau` is the client entry (`StarterPlayerScripts.Main`, a LocalScript).
 - To play in Studio: see [docs/ROJO_SETUP.md](docs/ROJO_SETUP.md).
+- After a rebuild of `RobTheCasino.rbxl`, close the place in Studio and open the new file. Studio keeps the copy it opened in memory, so place settings like `TextChatService.ChatVersion` only change when the file is opened again.
 - Full design document: [docs/DESIGN.md](docs/DESIGN.md)
 - Milestone plan and open questions: [docs/ROADMAP.md](docs/ROADMAP.md)
 

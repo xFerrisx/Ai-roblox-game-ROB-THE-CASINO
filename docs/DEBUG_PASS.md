@@ -3,6 +3,16 @@
 Date: 2026-12-30
 Scope: every file under `src/` (21 files). Checked each Roblox API write, enum, property name, prompt field, and throw-and-catch path against what a normal server Script or client LocalScript may do at runtime, including unpublished Studio Play.
 
+## Round 3: Studio log check after the place-file fix
+
+Studio log `0.751.0.7511608_20261230T155111Z_Studio_1ECF2_last.log` shows:
+- 15:51:17 UTC: Studio opened `C:/Users/jayde/Downloads/Rob the Casino/RobTheCasino.rbxl`. That copy was built at 10:41 local, before the place-file chat fix was built at 10:53 local.
+- 15:51:22 UTC: `[Bank-o-Robux] DataStore is not available in this unpublished Studio place. Using temporary in-memory saves.`, `server v0.4.0 loaded`, `loaded profile for UkeNagashii ... $0`. The server and the in-memory saves work.
+- 15:51:22 UTC: `Error: GetCore: PlayerBlockedEvent has not been registered by the CoreScripts`, `Script 'Players.UkeNagashii.PlayerScripts.ChatScript.ChatMain', Line 970`. This is the same Roblox legacy chat error, from the old place copy that was still in memory.
+- No error from project code appears in the log.
+- The file on disk now has the fix: XML build shows `<Item class="TextChatService"><Properties><string name="Name">TextChatService</string><token name="ChatVersion">1</token></Properties></Item>`, and the binary file has property `ChatVersion` (type byte `0x12` = Enum) with the 4-byte value `00 00 00 01` (token 1 = `TextChatService`).
+- Limit: Studio reads place settings when it opens the file. If the place is already open, Studio keeps the old copy until the file is opened again. Close the place (or Studio) and open the new `RobTheCasino.rbxl`. No script can change this at runtime, and no script can stop Roblox's own legacy chat CoreScript from loading when the place selects it.
+
 ## Round 2: Studio stop at `ChatMain` line 970 (`GetCore("PlayerBlockedEvent")`)
 
 The line `PlayerBlockedEvent = StarterGui:GetCore("PlayerBlockedEvent")` is **not in this project**.
