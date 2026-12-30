@@ -47,8 +47,10 @@ Bank-o-Robux is a co-op casino heist game for 1 to 5 players on Roblox.
 - Clients only send inputs and display state.
 - The project uses Rojo. See `default.project.json`.
 - `src/shared` holds shared modules, including `Config.luau` (all tuning values) and `Types.luau`.
-- `src/server` holds server scripts.
-- `src/client` holds client scripts.
+- `src/server` holds server module scripts (folded into `ServerScriptService.Server`).
+- `src/client` holds client module scripts (folded into `StarterPlayerScripts.Client`).
+- `src/Main.server.luau` is the server entry (`ServerScriptService.Main`, a Script) and `src/Main.client.luau` is the client entry (`StarterPlayerScripts.Main`, a LocalScript).
+- To play in Studio: see [docs/ROJO_SETUP.md](docs/ROJO_SETUP.md).
 - Full design document: [docs/DESIGN.md](docs/DESIGN.md)
 - Milestone plan and open questions: [docs/ROADMAP.md](docs/ROADMAP.md)
 
@@ -56,8 +58,8 @@ Bank-o-Robux is a co-op casino heist game for 1 to 5 players on Roblox.
 
 - `src/server/ProfileService.luau` loads and saves profiles with DataStore `UpdateAsync`, retry and backoff, a session lock (separate lock DataStore with a TTL), and schema versioning. A save from a newer schema version is never overwritten.
 - `src/server/ProfileSchema.luau`, `DailyRewards.luau`, `ClassShop.luau`, and `CosmeticShop.luau` hold the pure rules. `LobbyService.luau` holds the in-memory lobbies.
-- `src/server/main.server.luau` creates two remotes in `ReplicatedStorage.BankORobuxNet` (`BankORobuxRequest`, `BankORobuxStateChanged`), handles every request on the server, and pushes state to clients.
-- `src/client/main.client.luau` builds the UI in code: `LobbyUI.luau` (menu, lobby browser, lobby room, classes, daily reward, cosmetics), `UIKit.luau`, and `Theme.luau`.
+- `src/Main.server.luau` creates two remotes in `ReplicatedStorage.BankORobuxNet` (`BankORobuxRequest`, `BankORobuxStateChanged`), handles every request on the server, and pushes state to clients.
+- `src/Main.client.luau` builds the UI in code: `LobbyUI.luau` (menu, lobby browser, lobby room, classes, daily reward, cosmetics), `UIKit.luau`, and `Theme.luau`.
 - Robux prices are placeholders. All Robux product IDs are 0, so no Robux purchase is possible yet. The server refuses each Robux request with a reason and changes nothing.
 
 ### Tests

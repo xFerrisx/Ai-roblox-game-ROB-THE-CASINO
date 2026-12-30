@@ -1,6 +1,6 @@
 --!strict
 --[[
-	main.client.luau
+	Main.client.luau
 
 	Client entry point for Bank-o-Robux (Milestone 1: lobby foundation).
 	- Finds the remote objects made by the server.
@@ -16,7 +16,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 
-local LobbyUI = require(script.Parent.LobbyUI)
+local ClientModules = script.Parent:WaitForChild("Client")
+local LobbyUI = require(ClientModules:WaitForChild("LobbyUI"))
 
 local LOG_PREFIX = "[Bank-o-Robux]"
 

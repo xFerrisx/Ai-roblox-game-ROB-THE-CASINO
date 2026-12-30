@@ -1,6 +1,6 @@
 --!strict
 --[[
-	main.server.luau
+	Main.server.luau
 
 	Server entry point for Bank-o-Robux (Milestone 1: lobby foundation).
 
@@ -18,8 +18,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 
-local ProfileService = require(script.Parent.ProfileService)
-local LobbyService = require(script.Parent.LobbyService)
+local ServerModules = script.Parent:WaitForChild("Server")
+local ProfileService = require(ServerModules:WaitForChild("ProfileService"))
+local LobbyService = require(ServerModules:WaitForChild("LobbyService"))
 
 local LOG_PREFIX = "[Bank-o-Robux]"
 
