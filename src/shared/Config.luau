@@ -293,6 +293,8 @@ local HIDEOUT = {
 	PROMPT_HOLD_SECONDS = 0,
 	-- Walking farther than this from the station closes its screen.
 	PROMPT_CLOSE_DISTANCE = 13,
+	-- Build the underground tunnel (Hideout.TUNNEL) instead of the single room.
+	USE_TUNNEL = true,
 }
 
 -- Run layout settings (Milestone 2). Room geometry and variants live in src/shared/RunLayout.luau.

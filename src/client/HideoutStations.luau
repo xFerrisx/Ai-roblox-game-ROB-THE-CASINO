@@ -9,6 +9,9 @@
 	Display only. The server still owns all state.
 ]]
 
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Hideout = require(Shared:WaitForChild("Hideout"))
+
 local HideoutStations: any = {}
 HideoutStations.__index = HideoutStations
 
@@ -20,6 +23,8 @@ function HideoutStations.new(options: any): any
 	self.ui = options.ui
 	self.prompts = {}
 	self.dailyPrompt = nil
+	self.doors = {}
+	self.signs = {}
 	self.activePart = nil
 	self:_bindPrompts()
 	self:_watchDistance()
@@ -38,6 +43,13 @@ function HideoutStations._bindPrompts(self: any)
 		end
 		for _, child in ipairs(stationsFolder:GetChildren()) do
 			local part: any = child
+			if part:IsA("BasePart") and part:GetAttribute("LobbyCapacity") ~= nil then
+				if part.Name:sub(1, 4) == "Door" then
+					table.insert(self.doors, part)
+				else
+					table.insert(self.signs, part)
+				end
+			end
 			if part:IsA("BasePart") then
 				local stationId = part:GetAttribute("StationId")
 				local prompt = part:FindFirstChild("Prompt")
@@ -89,6 +101,7 @@ end
 -- Updates the Daily Safe prompt text from the latest server state.
 function HideoutStations.updateState(self: any, state: any)
 	self.lastState = state
+	self:_updateLobbyDoors(state)
 	local prompt = self.dailyPrompt
 	if prompt == nil then
 		return
@@ -98,6 +111,31 @@ function HideoutStations.updateState(self: any, state: any)
 		prompt.ObjectText = "Daily Safe (claimed today)"
 	else
 		prompt.ObjectText = "Daily Safe (claim ready)"
+	end
+end
+
+-- Updates lobby door signs and door prompts from the public lobby list.
+function HideoutStations._updateLobbyDoors(self: any, state: any)
+	local lobbies = nil
+	if state ~= nil then
+		lobbies = state.publicLobbies
+	end
+	for _, sign in ipairs(self.signs) do
+		local capacity = sign:GetAttribute("LobbyCapacity")
+		local gui = sign:FindFirstChild("Label")
+		if type(capacity) == "number" and gui ~= nil then
+			local label = gui:FindFirstChildWhichIsA("TextLabel")
+			if label ~= nil then
+				label.Text = Hideout.lobbySignText(lobbies, capacity)
+			end
+		end
+	end
+	for _, door in ipairs(self.doors) do
+		local capacity = door:GetAttribute("LobbyCapacity")
+		local prompt = door:FindFirstChild("Prompt")
+		if type(capacity) == "number" and prompt ~= nil and prompt:IsA("ProximityPrompt") then
+			prompt.ObjectText = "Lobby " .. Hideout.lobbySignText(lobbies, capacity)
+		end
 	end
 end
 
