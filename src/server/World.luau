@@ -77,9 +77,7 @@ function World.build(): CFrame
 			descendant.Enabled = false
 		end
 	end
-	pcall(function()
-		Workspace.FallenPartsDestroyHeight = Hideout.fallenPartsDestroyHeight()
-	end)
+	Workspace.FallenPartsDestroyHeight = Hideout.fallenPartsDestroyHeight()
 
 	-- Dim basement lighting. The lamps below are the main light sources.
 	Lighting.Ambient = Color3.fromRGB(26, 30, 44)

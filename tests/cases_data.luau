@@ -560,18 +560,29 @@ test("cosmetics: Robux and money purchases are refused with a reason", function(
 	assertEqual(next(profile.ownedCosmetics), nil, "nothing owned")
 end)
 
--- Studio Play without a published place: DataStore throws at GetDataStore.
+-- Studio Play without a published place: never call GetDataStore there.
 
-test("profile: DataStore error in new() does not throw and load fails cleanly", function()
+test("profile: unpublished Studio decides memory-only before any DataStore call", function()
+	assertTrue(ProfileServiceModule.useMemoryOnly(true, 0), "Studio with GameId 0 is memory-only")
+	assertFalse(ProfileServiceModule.useMemoryOnly(true, 123), "published Studio uses DataStore")
+	assertFalse(ProfileServiceModule.useMemoryOnly(false, 0), "live server uses DataStore")
+	assertFalse(ProfileServiceModule.useMemoryOnly(false, 123), "live server uses DataStore")
+end)
+
+test("profile: unavailable DataStore does not call GetDataStore and fails cleanly", function()
+	local calls = 0
 	local brokenService = {
 		GetDataStore = function(_self: any, _name: string): any
+			calls += 1
 			error("You must publish this place to the web to access DataStore.")
 		end,
 	}
 	local service = ProfileServiceModule.new({
 		config = Config,
 		dataStoreService = brokenService,
+		dataStoreAvailable = false,
 	})
+	assertEqual(calls, 0, "GetDataStore must not be called")
 	local profile, reason = service:loadProfile(501)
 	assertEqual(profile, nil, "no profile without a store")
 	assertEqual(reason, "datastore_unavailable", "store error reason")

@@ -53,6 +53,13 @@ local function newMemoryStore(): any
 	return store
 end
 
+-- An unpublished Studio place (GameId 0) cannot use DataStore. The caller decides
+-- this before any DataStore call, because GetDataStore throws there and a debugger
+-- can stop on the error even when it is inside pcall.
+function ProfileService.useMemoryOnly(isStudio: boolean, gameId: number): boolean
+	return isStudio and gameId == 0
+end
+
 function ProfileService.new(options: any): any
 	local profileStore: any = nil
 	local lockStore: any = nil
@@ -60,20 +67,12 @@ function ProfileService.new(options: any): any
 	if options.memoryOnly then
 		profileStore = newMemoryStore()
 		lockStore = newMemoryStore()
+	elseif options.dataStoreAvailable == false or options.dataStoreService == nil then
+		storeError = "DataStore is not available."
 	else
-		-- GetDataStore throws in an unpublished Studio place. Never let that stop the server.
-		local ok, result = pcall(function()
-			return {
-				options.dataStoreService:GetDataStore(options.config.DATA.PROFILE_STORE_NAME),
-				options.dataStoreService:GetDataStore(options.config.DATA.LOCK_STORE_NAME),
-			}
-		end)
-		if ok then
-			profileStore = result[1]
-			lockStore = result[2]
-		else
-			storeError = tostring(result)
-		end
+		-- Called only when DataStore is allowed (published place or live server).
+		profileStore = options.dataStoreService:GetDataStore(options.config.DATA.PROFILE_STORE_NAME)
+		lockStore = options.dataStoreService:GetDataStore(options.config.DATA.LOCK_STORE_NAME)
 	end
 	local self = setmetatable({
 		_config = options.config,

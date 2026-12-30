@@ -2,7 +2,7 @@
 
 Working title: **Bank-o-Robux**. Repo name: ROB THE CASINO.
 
-**Current status:** Milestone 1 (lobby foundation) and Milestone 2 (run template and layout) code is written. Headless server tests pass (61/61). Milestone 1 still needs a two-account test in Roblox Studio with a real DataStore. Milestone 2 still needs a Studio walkthrough. No run gameplay (guards, heat, loot) exists yet.
+**Current status:** Milestone 1 (lobby foundation) and Milestone 2 (run template and layout) code is written. Headless server tests pass (62/62). Milestone 1 still needs a two-account test in Roblox Studio with a real DataStore. Milestone 2 still needs a Studio walkthrough. No run gameplay (guards, heat, loot) exists yet.
 
 ## What it is
 

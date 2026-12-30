@@ -53,10 +53,11 @@ stateEvent.Parent = remotesFolder
 
 -- Services
 
--- Profile saves. An unpublished Studio place cannot use DataStore: GetDataStore throws
--- "You must publish this place to the web to access DataStore." In Studio only, use
--- temporary in-memory saves so the hideout and UI still work. Published games always
--- use the real DataStore.
+-- Profile saves. An unpublished Studio place (GameId 0) cannot use DataStore:
+-- GetDataStore throws "You must publish this place to the web to access DataStore."
+-- A debugger can stop on that error even when it is caught, so decide first and
+-- never call GetDataStore there. Use temporary in-memory saves instead.
+-- Published places and live servers use the real DataStore.
 local dataStoreService = game:GetService("DataStoreService")
 local profileOptions: any = {
 	config = Config,
@@ -66,16 +67,14 @@ local profileOptions: any = {
 	random = math.random,
 	log = log,
 }
-if RunService:IsStudio() then
-	local canUseDataStore = pcall(function()
-		dataStoreService:GetDataStore(Config.DATA.PROFILE_STORE_NAME)
-	end)
-	if not canUseDataStore then
-		profileOptions.memoryOnly = true
-		log(
-			"DataStore is not available in this unpublished Studio place. Using temporary in-memory saves."
-		)
-	end
+if ProfileService.useMemoryOnly(RunService:IsStudio(), game.GameId) then
+	profileOptions.memoryOnly = true
+	profileOptions.dataStoreAvailable = false
+	log(
+		"DataStore is not available in this unpublished Studio place. Using temporary in-memory saves."
+	)
+else
+	profileOptions.dataStoreAvailable = true
 end
 local profileService = ProfileService.new(profileOptions)
 
