@@ -33,13 +33,6 @@ local function log(message: string)
 	print(LOG_PREFIX .. " " .. message)
 end
 
--- Use the modern text chat service. Roblox's legacy chat CoreScript (ChatScript.ChatMain)
--- looks up the "PlayerBlockedEvent" core script and errors in Studio 0.751 before any
--- place code runs. With ChatVersion set to TextChatService, the legacy chat script is
--- not loaded. This property can be set by a server Script, before any player joins.
-local TextChatService = game:GetService("TextChatService")
-TextChatService.ChatVersion = Enum.ChatVersion.TextChatService
-
 -- Build the physical hideout (floor, walls, spawn, stations) first, before any service.
 -- Then the map exists even if a service fails to start.
 World.build()

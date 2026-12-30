@@ -11,7 +11,8 @@ The line `PlayerBlockedEvent = StarterGui:GetCore("PlayerBlockedEvent")` is **no
   `Error: GetCore: PlayerBlockedEvent has not been registered by the CoreScripts`
   `Script 'Players.UkeNagashii.PlayerScripts.ChatScript.ChatMain', Line 970`
 - `ChatScript.ChatMain` is Roblox's built-in Legacy Chat CoreScript, inserted by Roblox into every player's `PlayerScripts`, not by our place. `StarterGui:GetCore` is also not allowed from normal scripts. In Studio version 0.751 the legacy chat script asks for a core script that is not registered, so the debugger stops there before any game code runs. Right before that, the log shows our server ran fine: `[Bank-o-Robux] loaded profile for UkeNagashii (12258380569): $0`.
-- Fix in our code: `src/Main.server.luau` now sets `TextChatService.ChatVersion = Enum.ChatVersion.TextChatService` at server start, before any player joins. This is a supported server Script property write and matches the modern Roblox default. With it set, Roblox does not load the legacy `ChatScript` panel, so the broken CoreScript is not run. No chat feature was added or changed.
+- First try (reverted): `src/Main.server.luau` set `TextChatService.ChatVersion = Enum.ChatVersion.TextChatService` at server start. A running Script cannot write `ChatVersion`: it is a Studio-only setting. The debugger stopped on that line too. The assign and its comment are removed.
+- Correct fix: set chat version by hand in Studio. Select `TextChatService` in Explorer and set `ChatVersion` to `TextChatService` in Properties, or use Game Settings > Chat version. This stops Roblox from loading the legacy `ChatScript.ChatMain` script that errors in Studio 0.751. No chat feature was added or changed in this project.
 
 ## Round 1 fixes (previous pass)
 
@@ -29,7 +30,7 @@ The line `PlayerBlockedEvent = StarterGui:GetCore("PlayerBlockedEvent")` is **no
 
 ## Files checked
 
-- `src/Main.server.luau`: services, remote creation, chat version, memory-only decision, `OnServerInvoke` pcall, teleport (`PivotTo`, `AssemblyLinearVelocity`), fall guard, respawn teleport, `BindToClose`, reveal loop. No invalid property or enum found.
+- `src/Main.server.luau`: services, remote creation, memory-only decision, `OnServerInvoke` pcall, teleport (`PivotTo`, `AssemblyLinearVelocity`), fall guard, respawn teleport, `BindToClose`, reveal loop. No invalid property or enum found.
 - `src/Main.client.luau`: waits for remotes and modules, request pcall, state event, retry loop. No issue found.
 - `src/server/World.luau`: part, light, prompt, spawn pad creation; `Lighting` properties (Ambient, OutdoorAmbient, Brightness, ClockTime, GlobalShadows) are server-writable; `SpawnLocation.Enabled/Duration/Neutral` valid; prompt fields valid; `FallenPartsDestroyHeight` write removed.
 - `src/server/RunWorld.luau`: ServerStorage build, Workspace reveal folder, `Clone`, `Destroy`, prompt on part, attributes. All valid for a server Script.
@@ -52,6 +53,7 @@ The line `PlayerBlockedEvent = StarterGui:GetCore("PlayerBlockedEvent")` is **no
 ## Not verified offline (no Studio run here)
 
 - Real Studio Play execution after the chat fix. The fixes are checked by static analysis and headless tests only.
+- Studio chat version setting: this must be done in the Studio place settings by hand. It is not in the built place file.
 - A published place used in Studio with "Enable Studio Access to API Services" turned OFF: `GetDataStore` still throws there. Roblox gives no non-throwing way to test this setting. Live servers and published Studio with API access ON work.
 - Real DataStore network errors (throttling, outage) still throw inside `pcall` in `ProfileService._withRetry`. That path is not reached in unpublished Studio, because memory-only mode is used there.
 - Android and iOS touch layout and readability could not be viewed here.
