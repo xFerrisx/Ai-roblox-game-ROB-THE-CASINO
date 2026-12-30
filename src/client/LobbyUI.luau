@@ -402,14 +402,14 @@ function LobbyUI._buildBrowser(self: any)
 	self.joinCodeBox = UIKit.textBox({
 		Placeholder = "Private lobby code",
 		Parent = codePanel,
+		OnSubmit = function(text: string)
+			if text ~= "" then
+				self:_send(self.net.ACTIONS.JOIN_BY_CODE, { code = text })
+			end
+		end,
 	})
 	self.joinCodeBox.LayoutOrder = 2
 	self.joinCodeBox.Size = UDim2.new(1, 0, 0, 44)
-	self.joinCodeBox.OnSubmit = function(text: string)
-		if text ~= "" then
-			self:_send(self.net.ACTIONS.JOIN_BY_CODE, { code = text })
-		end
-	end
 	UIKit.button({
 		Name = "JoinByCode",
 		Text = "JOIN BY CODE",

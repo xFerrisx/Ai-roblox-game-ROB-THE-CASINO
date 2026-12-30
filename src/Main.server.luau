@@ -13,6 +13,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -28,6 +29,10 @@ local LOG_PREFIX = "[Bank-o-Robux]"
 local function log(message: string)
 	print(LOG_PREFIX .. " " .. message)
 end
+
+-- Build the physical hideout (floor, walls, spawn, stations) first, before any service.
+-- Then the map exists even if a service fails to start.
+World.build()
 
 -- Remote objects
 
@@ -45,23 +50,37 @@ stateEvent.Parent = remotesFolder
 
 -- Services
 
-local profileService = ProfileService.new({
+-- Profile saves. An unpublished Studio place cannot use DataStore: GetDataStore throws
+-- "You must publish this place to the web to access DataStore." In Studio only, use
+-- temporary in-memory saves so the hideout and UI still work. Published games always
+-- use the real DataStore.
+local dataStoreService = game:GetService("DataStoreService")
+local profileOptions: any = {
 	config = Config,
-	dataStoreService = game:GetService("DataStoreService"),
+	dataStoreService = dataStoreService,
 	now = os.time,
 	wait = task.wait,
 	random = math.random,
 	log = log,
-})
+}
+if RunService:IsStudio() then
+	local canUseDataStore = pcall(function()
+		dataStoreService:GetDataStore(Config.DATA.PROFILE_STORE_NAME)
+	end)
+	if not canUseDataStore then
+		profileOptions.memoryOnly = true
+		log(
+			"DataStore is not available in this unpublished Studio place. Using temporary in-memory saves."
+		)
+	end
+end
+local profileService = ProfileService.new(profileOptions)
 
 local lobbyService = LobbyService.new({
 	config = Config,
 	now = os.time,
 	random = math.random,
 })
-
--- Build the physical hideout (floor, walls, spawn, stations) before any player joins.
-World.build()
 
 -- Maps a player's UserId to the Player object, for state pushes.
 local playersById: { [number]: Player } = {}

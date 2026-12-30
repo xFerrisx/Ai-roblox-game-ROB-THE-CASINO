@@ -33,13 +33,53 @@ local function lockKey(userId: number): string
 	return "lock_" .. tostring(userId)
 end
 
+-- Small in-memory store with the same GetAsync/UpdateAsync shape as a DataStore.
+-- Used only for Studio Play in an unpublished place, where DataStore is not available.
+local function newMemoryStore(): any
+	local data: { [string]: any } = {}
+	local store: any = {}
+	function store:GetAsync(key: string): any
+		return data[key]
+	end
+	function store:UpdateAsync(key: string, transform: (any) -> any): any
+		local current = data[key]
+		local updated = transform(current)
+		if updated == nil then
+			return nil
+		end
+		data[key] = updated
+		return updated
+	end
+	return store
+end
+
 function ProfileService.new(options: any): any
+	local profileStore: any = nil
+	local lockStore: any = nil
+	local storeError: string? = nil
+	if options.memoryOnly then
+		profileStore = newMemoryStore()
+		lockStore = newMemoryStore()
+	else
+		-- GetDataStore throws in an unpublished Studio place. Never let that stop the server.
+		local ok, result = pcall(function()
+			return {
+				options.dataStoreService:GetDataStore(options.config.DATA.PROFILE_STORE_NAME),
+				options.dataStoreService:GetDataStore(options.config.DATA.LOCK_STORE_NAME),
+			}
+		end)
+		if ok then
+			profileStore = result[1]
+			lockStore = result[2]
+		else
+			storeError = tostring(result)
+		end
+	end
 	local self = setmetatable({
 		_config = options.config,
-		_profileStore = options.dataStoreService:GetDataStore(
-			options.config.DATA.PROFILE_STORE_NAME
-		),
-		_lockStore = options.dataStoreService:GetDataStore(options.config.DATA.LOCK_STORE_NAME),
+		_profileStore = profileStore,
+		_lockStore = lockStore,
+		_storeError = storeError,
 		_now = options.now or os.time,
 		_wait = options.wait or function(_seconds: number) end,
 		_random = options.random or math.random,
@@ -135,6 +175,9 @@ function ProfileService.loadProfile(self: any, userId: number): (any, string?)
 	if existing ~= nil then
 		return existing.profile, nil
 	end
+	if self._profileStore == nil or self._lockStore == nil then
+		return nil, "datastore_unavailable"
+	end
 
 	local token = self:_newToken(userId)
 	local acquired, lockReason = self:_acquireLock(userId, token)
@@ -183,6 +226,9 @@ function ProfileService.saveProfile(self: any, userId: number): (boolean, string
 	local session = self._sessions[userId]
 	if session == nil then
 		return false, "not_loaded"
+	end
+	if self._profileStore == nil then
+		return false, "datastore_unavailable"
 	end
 	if session.readOnly then
 		return false, "schema_too_new"

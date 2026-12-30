@@ -559,3 +559,41 @@ test("cosmetics: Robux and money purchases are refused with a reason", function(
 	assertEqual(profile.money, 999999, "money unchanged")
 	assertEqual(next(profile.ownedCosmetics), nil, "nothing owned")
 end)
+
+-- Studio Play without a published place: DataStore throws at GetDataStore.
+
+test("profile: DataStore error in new() does not throw and load fails cleanly", function()
+	local brokenService = {
+		GetDataStore = function(_self: any, _name: string): any
+			error("You must publish this place to the web to access DataStore.")
+		end,
+	}
+	local service = ProfileServiceModule.new({
+		config = Config,
+		dataStoreService = brokenService,
+	})
+	local profile, reason = service:loadProfile(501)
+	assertEqual(profile, nil, "no profile without a store")
+	assertEqual(reason, "datastore_unavailable", "store error reason")
+	local saveOk, saveReason = service:saveProfile(501)
+	assertFalse(saveOk, "save must fail without a store")
+	assertEqual(saveReason, "not_loaded", "save without a loaded session")
+end)
+
+test("profile: memoryOnly store loads, saves, and claims daily", function()
+	local service = ProfileServiceModule.new({
+		config = Config,
+		dataStoreService = nil,
+		memoryOnly = true,
+		now = function()
+			return dayTimestamp(1000)
+		end,
+	})
+	local profile, reason = service:loadProfile(502)
+	assertTrue(profile ~= nil, "load failed: " .. tostring(reason))
+	local claim = service:claimDaily(502, dayTimestamp(1000))
+	assertTrue(claim.ok, "claim failed: " .. tostring(claim.reason))
+	assertEqual(service:getProfile(502).money, Config.DAILY_REWARDS.baseAmount, "money after claim")
+	local saved, saveReason = service:releaseProfile(502)
+	assertTrue(saved, "release save failed: " .. tostring(saveReason))
+end)
