@@ -26,6 +26,9 @@ function RunPrompts._bindPrompt(self: any, prompt: any)
 		return
 	end
 	self.bound[prompt] = true
+	prompt.Destroying:Connect(function()
+		self.bound[prompt] = nil
+	end)
 	prompt.Triggered:Connect(function()
 		self.ui:_send(self.net.ACTIONS.LEAVE_RUN, {})
 	end)

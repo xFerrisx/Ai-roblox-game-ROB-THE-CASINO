@@ -22,7 +22,7 @@ export type ClassId =
 
 export type LobbyVisibility = "Public" | "Private"
 
-export type RunPhase = "Infiltration" | "Extraction" | "ChaseEscape" | "FalloutEscape"
+export type RunPhase = "loading" | "playing"
 
 export type DifficultySettings = {
 	guardCount: number,

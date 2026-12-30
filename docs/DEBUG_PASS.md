@@ -1,0 +1,43 @@
+# Debug pass: Roblox API and Studio Play safety
+
+Date: 2026-12-30
+Scope: every file under `src/` (21 files). Checked each Roblox API write, enum, property name, prompt field, and throw-and-catch path against what a normal server Script or client LocalScript may do at runtime, including unpublished Studio Play.
+
+## Fixes made
+
+1. `src/server/World.luau`: removed `Workspace.FallenPartsDestroyHeight = Hideout.fallenPartsDestroyHeight()`.
+   - Why: `Workspace.FallenPartsDestroyHeight` is writable only by a Studio plugin or the command bar. A running Script throws on the assign. A `pcall` hid the message from Output but the debugger still stopped on it.
+   - Effect: Roblox's default destroy height (-500) stays. The hideout floor is at y = 0, and the server's fall check resets a character below y = -20 every 0.5 s. Nothing is lost.
+2. `src/shared/Hideout.luau`: removed the now-unused `Hideout.fallenPartsDestroyHeight()` helper.
+3. `src/shared/Config.luau`: removed the unused `HIDEOUT.FALLEN_PARTS_DESTROY_HEIGHT` and `RUN_LAYOUT.FALLEN_PARTS_DESTROY_HEIGHT` values. Updated the `FALL_RESET_HEIGHT` comment. No balance number changed.
+4. `tests/cases_hideout.luau`: updated the fall test. It now checks that the reset height is above the Roblox default destroy height (-500) instead of testing the removed helper.
+5. `src/client/LobbyUI.luau`: fixed 5 wrong property reads: `toast.UIStroke`, `visibilityButton.UIStroke`, and `tab.UIStroke`. `UIStroke` is a child instance, not a property of Frame or TextButton, so each read would throw "UIStroke is not a valid member". Now uses the new `UIKit.strokeOf(guiObject)` helper, which finds the `UIStroke` child with `FindFirstChildOfClass`.
+6. `src/client/UIKit.luau`: added `UIKit.strokeOf`.
+7. `src/client/RunPrompts.luau`: clears its `bound` table entry when a cloned prompt is destroyed (`Destroying` event). Before, every finished run left destroyed prompt instances in memory. This is not a crash fix.
+8. `src/shared/Types.luau`: `RunPhase` now matches the real phases used by Milestone 2 (`"loading" | "playing"`). The type was not used at runtime.
+9. `README.md`: updated the fall safety line to match the removed property write.
+
+## Files checked
+
+- `src/Main.server.luau`: services, remote creation, memory-only decision, `OnServerInvoke` pcall, teleport (`PivotTo`, `AssemblyLinearVelocity`), fall guard, respawn teleport, `BindToClose`, reveal loop. No invalid property or enum found.
+- `src/Main.client.luau`: waits for remotes and modules, request pcall, state event, retry loop. No issue found.
+- `src/server/World.luau`: part, light, prompt, spawn pad creation; `Lighting` properties (Ambient, OutdoorAmbient, Brightness, ClockTime, GlobalShadows) are server-writable; `SpawnLocation.Enabled/Duration/Neutral` valid; prompt fields valid; `FallenPartsDestroyHeight` write removed.
+- `src/server/RunWorld.luau`: ServerStorage build, Workspace reveal folder, `Clone`, `Destroy`, prompt on part, attributes. All valid for a server Script.
+- `src/server/RunService.luau`: pure Lua, no Roblox API.
+- `src/server/ProfileService.luau`: memory store, `useMemoryOnly`, direct `GetDataStore` only when allowed, retry pcall. No `GetDataStore` in unpublished Studio.
+- `src/server/LobbyService.luau`: pure Lua.
+- `src/server/ClassShop.luau`, `src/server/CosmeticShop.luau`, `src/server/DailyRewards.luau`, `src/server/ProfileSchema.luau`: pure Lua.
+- `src/shared/Config.luau`, `src/shared/Types.luau`, `src/shared/Hideout.luau`, `src/shared/RunLayout.luau`, `src/shared/Net.luau`: data and pure functions. No Roblox API.
+- `src/client/LobbyUI.luau`: ScreenGui, Frame, TextLabel, TextButton, TextBox, ScrollingFrame, UIListLayout, UIPadding, UICorner, UIStroke, ProximityPrompt calls. Enums valid (`AutomaticSize.Y`, `ScrollingDirection.Y`, `SortOrder.LayoutOrder`, `TextXAlignment.Left`, `ZIndexBehavior.Sibling`). `UIStroke` reads fixed.
+- `src/client/UIKit.luau`: all instance and property names valid; `UDim` `.Offset`/`.Scale` use valid; `TextBox.FocusLost` passes `enterPressed`.
+- `src/client/HideoutStations.luau`: `WaitForChild` with timeouts, prompt `Triggered`, distance check. No issue found.
+- `src/client/RunPrompts.luau`: watches `DescendantAdded`, binds prompt `Triggered`, fixed `bound` cleanup.
+- `src/client/Theme.luau`: pure data and formatting.
+
+## Not verified offline (no Studio run here)
+
+- Real Studio Play execution. The fixes are checked by static analysis and headless tests only.
+- A published place used in Studio with "Enable Studio Access to API Services" turned OFF: `GetDataStore` still throws there. Roblox gives no non-throwing way to test this setting. Live servers and published Studio with API access ON work.
+- Real DataStore network errors (throttling, outage) still throw inside `pcall` in `ProfileService._withRetry`. That path is not reached in unpublished Studio, because memory-only mode is used there.
+- Android and iOS touch layout and readability could not be viewed here.
+- Placeholder Robux product IDs stay 0. No MarketplaceService or BadgeService calls exist, so no published-place-only service is touched.

@@ -808,7 +808,10 @@ function LobbyUI.showMessage(self: any, text: string, good: boolean)
 	local token = self.toastToken
 	self.toastLabel.Text = text
 	self.toastLabel.TextColor3 = if good then Theme.gold else Theme.text
-	self.toast.UIStroke.Color = if good then Theme.goldDark else Theme.alarmRed
+	local toastStroke = UIKit.strokeOf(self.toast)
+	if toastStroke ~= nil then
+		toastStroke.Color = if good then Theme.goldDark else Theme.alarmRed
+	end
 	self.toast.Visible = true
 	task.delay(4, function()
 		if self.toastToken == token then
@@ -957,10 +960,13 @@ function LobbyUI._refreshBrowser(self: any)
 		self.config.LOBBY.MAX_PLAYERS
 	)
 	self.visibilityButton.Text = "Visibility: " .. self.formVisibility
-	if self.formVisibility == "Private" then
-		self.visibilityButton.UIStroke.Color = Theme.gold
-	else
-		self.visibilityButton.UIStroke.Color = Theme.goldDark
+	local visStroke = UIKit.strokeOf(self.visibilityButton)
+	if visStroke ~= nil then
+		if self.formVisibility == "Private" then
+			visStroke.Color = Theme.gold
+		else
+			visStroke.Color = Theme.goldDark
+		end
 	end
 	self.difficultyButton.Text = "Difficulty: " .. self.formDifficulty
 
@@ -1292,12 +1298,17 @@ end
 
 function LobbyUI._refreshCosmetics(self: any)
 	for category, tab in pairs(self.cosmeticTabs) do
+		local tabStroke = UIKit.strokeOf(tab)
 		if category == self.selectedCosmeticCategory then
 			tab.BackgroundColor3 = Theme.goldDark
-			tab.UIStroke.Color = Theme.gold
+			if tabStroke ~= nil then
+				tabStroke.Color = Theme.gold
+			end
 		else
 			tab.BackgroundColor3 = Theme.panelRaised
-			tab.UIStroke.Color = Theme.panelRaised
+			if tabStroke ~= nil then
+				tabStroke.Color = Theme.panelRaised
+			end
 		end
 	end
 	UIKit.clearChildren(self.cosmeticsList)

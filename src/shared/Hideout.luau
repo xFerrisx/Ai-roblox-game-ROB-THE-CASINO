@@ -178,9 +178,4 @@ function Hideout.shouldReset(y: number): boolean
 	return y < Config.HIDEOUT.FALL_RESET_HEIGHT
 end
 
--- Roblox removes parts below this height. Must stay far below the floor and reset height.
-function Hideout.fallenPartsDestroyHeight(): number
-	return Config.HIDEOUT.FALLEN_PARTS_DESTROY_HEIGHT
-end
-
 return Hideout

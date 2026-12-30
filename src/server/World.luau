@@ -77,8 +77,6 @@ function World.build(): CFrame
 			descendant.Enabled = false
 		end
 	end
-	Workspace.FallenPartsDestroyHeight = Hideout.fallenPartsDestroyHeight()
-
 	-- Dim basement lighting. The lamps below are the main light sources.
 	Lighting.Ambient = Color3.fromRGB(26, 30, 44)
 	Lighting.OutdoorAmbient = Color3.fromRGB(20, 22, 32)
@@ -313,7 +311,9 @@ function World.getSpawnCFrame(): CFrame
 	return CFrame.new(spawnData.x, spawnData.y + Hideout.SPAWN_RESET_HEIGHT, spawnData.z)
 end
 
--- True when the character root is below the map.
+-- True when the character root is below the map. Roblox's default
+-- FallenPartsDestroyHeight (-500) is far below this, so fallen parts are
+-- removed only after this reset has already put the character back.
 function World.isFallen(character: Model): boolean
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root == nil or not root:IsA("BasePart") then

@@ -59,7 +59,7 @@ Bank-o-Robux is a co-op casino heist game for 1 to 5 players on Roblox.
 - `src/server/World.luau` builds the crew hideout in Workspace at server start from the layout data in `src/shared/Hideout.luau`. It is a dim basement under the casino: floor, four walls, ceiling, a parked van, crates, three lamps (warm gold and red alarm), and a spawn pad on the floor. All parts are anchored.
 - Five stations have a ProximityPrompt: Job Board (lobby browser, or the lobby room when in a lobby), Class Terminal (Classes), Daily Safe (Daily Reward, and the prompt shows if today is claimed), Cosmetics Rack (Cosmetics), and the garage door (starts a run).
 - `src/client/HideoutStations.luau` wires the prompts to `LobbyUI`. Screens open over the hideout, the money bar stays visible, and Close or walking away hides the screen. `src/client/RunPrompts.luau` wires the leave-run sign in the casino run map.
-- Fall safety: the spawn pad sits on the floor, other spawns are off, `FallenPartsDestroyHeight` is set low, and the server puts a character back on the spawn pad if it falls below the map.
+- Fall safety: the spawn pad sits on the floor, other spawns are off, and the server puts a character back on the spawn pad if it falls below the map (y < -20). Roblox's default destroy height (-500) stays untouched because scripts cannot set it.
 
 ### Run layout (Milestone 2)
 

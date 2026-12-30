@@ -225,6 +225,15 @@ function UIKit.scrollList(props: {
 	return list
 end
 
+-- Returns the UIStroke child of a GuiObject, or nil. UIStroke is a child, not a property.
+function UIKit.strokeOf(guiObject: Instance): UIStroke?
+	local stroke = guiObject:FindFirstChildOfClass("UIStroke")
+	if stroke ~= nil and stroke:IsA("UIStroke") then
+		return stroke
+	end
+	return nil
+end
+
 function UIKit.clearChildren(parent: Instance)
 	for _, child in ipairs(parent:GetChildren()) do
 		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then

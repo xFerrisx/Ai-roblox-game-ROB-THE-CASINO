@@ -283,9 +283,8 @@ local COSMETICS: Types.CosmeticsConfig = {
 
 -- Physical hideout settings. Geometry and colors live in src/shared/Hideout.luau.
 local HIDEOUT = {
-	-- Parts that fall below this height are removed by Roblox. Keep it well below the floor.
-	FALLEN_PARTS_DESTROY_HEIGHT = -80,
 	-- A character below this height is put back on the spawn instead of falling forever.
+	-- Scripts cannot set FallenPartsDestroyHeight. Roblox's default (-500) is far below.
 	FALL_RESET_HEIGHT = -20,
 	-- How often the server checks each character for a fall.
 	FALL_CHECK_SECONDS = 0.5,
@@ -337,7 +336,6 @@ local RUN_LAYOUT = {
 	RUN_SPACING = 600,
 	-- How many times layout generation retries if validation fails.
 	GENERATE_ATTEMPTS = 8,
-	FALLEN_PARTS_DESTROY_HEIGHT = -80,
 }
 
 -- Robux purchases. Convenience and cosmetics only. Robux never changes the payout.

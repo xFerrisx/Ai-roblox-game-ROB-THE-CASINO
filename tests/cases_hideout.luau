@@ -57,23 +57,17 @@ test("hideout: stations are spread out and glow faces stay inside the walls", fu
 	end
 end)
 
-test("hideout: fall reset is below the floor but above the destroy height", function()
+test("hideout: fall reset is below the floor but above the default destroy height", function()
 	local cfg = Config.HIDEOUT
 	local floorTop = Hideout.FLOOR.topY
 	assertTrue(cfg.FALL_RESET_HEIGHT < floorTop, "reset height is below the floor")
-	assertTrue(
-		cfg.FALLEN_PARTS_DESTROY_HEIGHT < cfg.FALL_RESET_HEIGHT,
-		"destroy height is below reset"
-	)
+	-- Scripts cannot write Workspace.FallenPartsDestroyHeight. The Roblox default is -500.
+	assertTrue(-500 < cfg.FALL_RESET_HEIGHT, "reset happens before the default destroy height")
 	assertTrue(cfg.FALL_CHECK_SECONDS > 0, "fall check has an interval")
 	assertTrue(cfg.PROMPT_MAX_DISTANCE > 0, "prompt distance is set")
 	assertTrue(
 		cfg.PROMPT_CLOSE_DISTANCE > cfg.PROMPT_MAX_DISTANCE,
 		"walk-away close is after prompt range"
-	)
-	assertTrue(
-		Hideout.fallenPartsDestroyHeight() == cfg.FALLEN_PARTS_DESTROY_HEIGHT,
-		"destroy height helper"
 	)
 end)
 
