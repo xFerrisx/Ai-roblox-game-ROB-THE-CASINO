@@ -3,7 +3,17 @@
 Date: 2026-12-30
 Scope: every file under `src/` (21 files). Checked each Roblox API write, enum, property name, prompt field, and throw-and-catch path against what a normal server Script or client LocalScript may do at runtime, including unpublished Studio Play.
 
-## Fixes made
+## Round 2: Studio stop at `ChatMain` line 970 (`GetCore("PlayerBlockedEvent")`)
+
+The line `PlayerBlockedEvent = StarterGui:GetCore("PlayerBlockedEvent")` is **not in this project**.
+- It is not in `src/`, `tests/`, docs, or the built `RobTheCasino.rbxl` (checked the Rojo XML build and the binary file: 0 matches).
+- Studio log `0.751.0.7511608_20261230T151248Z_Studio_EA38E_last.log` line 2047-2050 shows:
+  `Error: GetCore: PlayerBlockedEvent has not been registered by the CoreScripts`
+  `Script 'Players.UkeNagashii.PlayerScripts.ChatScript.ChatMain', Line 970`
+- `ChatScript.ChatMain` is Roblox's built-in Legacy Chat CoreScript, inserted by Roblox into every player's `PlayerScripts`, not by our place. `StarterGui:GetCore` is also not allowed from normal scripts. In Studio version 0.751 the legacy chat script asks for a core script that is not registered, so the debugger stops there before any game code runs. Right before that, the log shows our server ran fine: `[Bank-o-Robux] loaded profile for UkeNagashii (12258380569): $0`.
+- Fix in our code: `src/Main.server.luau` now sets `TextChatService.ChatVersion = Enum.ChatVersion.TextChatService` at server start, before any player joins. This is a supported server Script property write and matches the modern Roblox default. With it set, Roblox does not load the legacy `ChatScript` panel, so the broken CoreScript is not run. No chat feature was added or changed.
+
+## Round 1 fixes (previous pass)
 
 1. `src/server/World.luau`: removed `Workspace.FallenPartsDestroyHeight = Hideout.fallenPartsDestroyHeight()`.
    - Why: `Workspace.FallenPartsDestroyHeight` is writable only by a Studio plugin or the command bar. A running Script throws on the assign. A `pcall` hid the message from Output but the debugger still stopped on it.
@@ -19,7 +29,7 @@ Scope: every file under `src/` (21 files). Checked each Roblox API write, enum, 
 
 ## Files checked
 
-- `src/Main.server.luau`: services, remote creation, memory-only decision, `OnServerInvoke` pcall, teleport (`PivotTo`, `AssemblyLinearVelocity`), fall guard, respawn teleport, `BindToClose`, reveal loop. No invalid property or enum found.
+- `src/Main.server.luau`: services, remote creation, chat version, memory-only decision, `OnServerInvoke` pcall, teleport (`PivotTo`, `AssemblyLinearVelocity`), fall guard, respawn teleport, `BindToClose`, reveal loop. No invalid property or enum found.
 - `src/Main.client.luau`: waits for remotes and modules, request pcall, state event, retry loop. No issue found.
 - `src/server/World.luau`: part, light, prompt, spawn pad creation; `Lighting` properties (Ambient, OutdoorAmbient, Brightness, ClockTime, GlobalShadows) are server-writable; `SpawnLocation.Enabled/Duration/Neutral` valid; prompt fields valid; `FallenPartsDestroyHeight` write removed.
 - `src/server/RunWorld.luau`: ServerStorage build, Workspace reveal folder, `Clone`, `Destroy`, prompt on part, attributes. All valid for a server Script.
@@ -34,9 +44,14 @@ Scope: every file under `src/` (21 files). Checked each Roblox API write, enum, 
 - `src/client/RunPrompts.luau`: watches `DescendantAdded`, binds prompt `Triggered`, fixed `bound` cleanup.
 - `src/client/Theme.luau`: pure data and formatting.
 
+## Lint tool note
+
+- The repo CI pins selene 0.28.0. With 0.28.0: 0 errors, 0 warnings.
+- A newer selene 0.33.0 adds 53 style-only warnings about `UDim2.new` with only scale or offset values. They are style hints, not errors, and the layout values are correct. Not changed to keep the diff small.
+
 ## Not verified offline (no Studio run here)
 
-- Real Studio Play execution. The fixes are checked by static analysis and headless tests only.
+- Real Studio Play execution after the chat fix. The fixes are checked by static analysis and headless tests only.
 - A published place used in Studio with "Enable Studio Access to API Services" turned OFF: `GetDataStore` still throws there. Roblox gives no non-throwing way to test this setting. Live servers and published Studio with API access ON work.
 - Real DataStore network errors (throttling, outage) still throw inside `pcall` in `ProfileService._withRetry`. That path is not reached in unpublished Studio, because memory-only mode is used there.
 - Android and iOS touch layout and readability could not be viewed here.
