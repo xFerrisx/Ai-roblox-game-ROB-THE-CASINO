@@ -22,6 +22,8 @@ local Net = {
 		CLAIM_DAILY = "claimDaily",
 		BUY_COSMETIC_ROBUX = "buyCosmeticWithRobux",
 		BUY_COSMETIC_MONEY = "buyCosmeticWithMoney",
+		START_RUN = "startRun",
+		LEAVE_RUN = "leaveRun",
 	},
 }
 

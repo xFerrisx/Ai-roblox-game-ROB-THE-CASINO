@@ -129,8 +129,8 @@ Hideout.STATIONS = {
 	{
 		id = "startRun",
 		name = "GarageDoor",
-		objectText = "Start Run (Milestone 2)",
-		actionText = "CHECK",
+		objectText = "Garage Door",
+		actionText = "START RUN",
 		x = 0,
 		y = 5,
 		z = 23.75,

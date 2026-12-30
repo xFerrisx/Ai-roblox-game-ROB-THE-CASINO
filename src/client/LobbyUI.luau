@@ -157,6 +157,7 @@ function LobbyUI._build(self: any)
 	self:_buildDaily()
 	self:_buildCosmetics()
 	self:_buildToast()
+	self:_buildLoading()
 end
 
 -- Makes a full-size screen frame inside the content area.
@@ -761,6 +762,43 @@ function LobbyUI._buildToast(self: any)
 	self.toastLabel = toastLabel
 end
 
+-- Short loading overlay shown while the server builds and enters a run.
+function LobbyUI._buildLoading(self: any)
+	local overlay = Instance.new("Frame")
+	overlay.Name = "LoadingOverlay"
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.BackgroundColor3 = Theme.background
+	overlay.BackgroundTransparency = 0.1
+	overlay.BorderSizePixel = 0
+	overlay.Visible = false
+	overlay.ZIndex = 30
+	overlay.Parent = self.gui
+	self.loadingOverlay = overlay
+	UIKit.label({
+		Name = "LoadingTitle",
+		Text = "ENTERING THE CASINO...",
+		Size = UDim2.new(1, -24, 0, 48),
+		Position = UDim2.new(0.5, 0, 0.5, -40),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		TextSize = 30,
+		Color = Theme.gold,
+		Font = Theme.fontBold,
+		Parent = overlay,
+		ZIndex = 31,
+	})
+	UIKit.label({
+		Name = "LoadingNote",
+		Text = "Generating a new run layout...",
+		Size = UDim2.new(1, -24, 0, 32),
+		Position = UDim2.new(0.5, 0, 0.5, 10),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		TextSize = 18,
+		Color = Theme.text,
+		Parent = overlay,
+		ZIndex = 31,
+	})
+end
+
 -- Shows a short message at the bottom of the screen.
 function LobbyUI.showMessage(self: any, text: string, good: boolean)
 	if #text > MAX_TOAST_CHARACTERS then
@@ -834,10 +872,13 @@ function LobbyUI.openStation(self: any, stationId: string)
 		self:_show("cosmetics")
 	elseif stationId == "startRun" then
 		self:closeScreen()
-		self:showMessage(
-			"Start run is coming in Milestone 2. The casino heist map is not built yet.",
-			false
-		)
+		if self.state ~= nil and self.state.run ~= nil then
+			self:showMessage("You are already in a run. Leave it first.", false)
+		elseif self.state == nil then
+			self:showMessage("Your profile is still loading. Try again in a moment.", false)
+		else
+			self:_send(self.net.ACTIONS.START_RUN, {})
+		end
 	end
 end
 
@@ -867,9 +908,21 @@ function LobbyUI._refresh(self: any)
 	end
 	self.moneyLabel.Text = Theme.money(money)
 
+	local runState = nil
+	if state ~= nil then
+		runState = state.run
+	end
+	local runActive = runState ~= nil and runState.active == true
+	if self.loadingOverlay ~= nil then
+		self.loadingOverlay.Visible = runActive and runState.phase == "loading"
+	end
+
 	if self.currentScreen == "closed" then
 		if state == nil then
 			self.hintLabel.Text = "Loading your profile..."
+		elseif runActive then
+			self.hintLabel.Text =
+				"Casino run active. Walk around to explore. Use the exit sign near the entrance to leave."
 		elseif state.lobby ~= nil then
 			self.hintLabel.Text = "In lobby "
 				.. tostring(state.lobby.capacity)

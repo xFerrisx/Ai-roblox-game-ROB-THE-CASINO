@@ -2,7 +2,7 @@
 
 Source: `docs/DESIGN.md` sections 9 and 12.
 
-Milestone 1 code is written and its headless server tests pass. The Milestone 1 box stays open until the done-when is checked in Roblox Studio with two accounts. No other milestone has started.
+Milestone 1 code is written and its headless server tests pass. The Milestone 1 box stays open until the done-when is checked in Roblox Studio with two accounts. Milestone 2 code is written and its headless layout and run tests pass. Its box stays open until a Studio walkthrough is checked. Milestone 3 has not started.
 
 ## Milestones
 
@@ -20,11 +20,13 @@ Each milestone ends in a playable or testable state.
   - Still to check in Studio: two real accounts create, browse, join, and leave a lobby; money and daily rewards persist across sessions with a real DataStore.
   - **Done when:** Two test accounts can create, browse, join, and leave a lobby, and currency and daily rewards persist across sessions.
 
-- [ ] **Milestone 2: Run template and layout**
-  - Fixed casino exterior and zone template.
-  - Two room variants per zone.
-  - Server-side layout generation per run.
-  - Replication of visible area only.
+- [ ] **Milestone 2: Run template and layout** (code done; Studio walkthrough pending)
+  - Fixed casino exterior and zone template. Done: entrance, lobby, gaming floor, back of house, vault wing, loading dock with van. Connections are fixed.
+  - Two or three room variants per zone. Done: three variants per zone (18 rooms).
+  - Server-side layout generation per run. Done: `src/shared/RunLayout.luau` generates and validates from a server seed; `src/server/RunWorld.luau` builds the rooms. `src/server/RunService.luau` owns run start and leave rules.
+  - Replication of visible area only. Done: the full map stays in `ServerStorage`; a room or corridor is copied into Workspace only when a player in that run is within the sight radius. Clients also never get the layout in state, only active and phase.
+  - Headless tests: layout rules, 150 seed layouts, 100 different seeds, broken layouts rejected, reveal radius, run start/leave rules.
+  - Still to check in Studio: start a run from the garage door, walk through the rooms, leave at the entrance sign.
   - **Done when:** Each new run produces a different valid layout, and the vault is always deep and the van always reachable.
 
 - [ ] **Milestone 3: Infiltration**

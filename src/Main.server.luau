@@ -18,11 +18,14 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
+local RunLayout = require(Shared:WaitForChild("RunLayout"))
 
 local ServerModules = script.Parent:WaitForChild("Server")
 local ProfileService = require(ServerModules:WaitForChild("ProfileService"))
 local LobbyService = require(ServerModules:WaitForChild("LobbyService"))
 local World = require(ServerModules:WaitForChild("World"))
+local RunServiceModule = require(ServerModules:WaitForChild("RunService"))
+local RunWorld = require(ServerModules:WaitForChild("RunWorld"))
 
 local LOG_PREFIX = "[Bank-o-Robux]"
 
@@ -85,6 +88,70 @@ local lobbyService = LobbyService.new({
 -- Maps a player's UserId to the Player object, for state pushes.
 local playersById: { [number]: Player } = {}
 
+-- Moves a player's character to a destination: a run spawn {x, y, z} or {hideout = true}.
+local function teleportTo(player: Player, destination: any)
+	if destination == nil then
+		return
+	end
+	local character = player.Character
+	if character == nil then
+		return
+	end
+	local target = nil
+	if destination.hideout == true then
+		target = World.getSpawnCFrame()
+	else
+		target = CFrame.new(destination.x, destination.y, destination.z)
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root ~= nil and root:IsA("BasePart") then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+	character:PivotTo(target)
+end
+
+-- Runs: server-owned layout per run, shared by a lobby crew or a solo player.
+-- The full map lives in ServerStorage. Clients only get active and phase.
+local runService = RunServiceModule.new({
+	config = Config,
+	layoutModule = RunLayout,
+	lobbyService = lobbyService,
+	random = math.random,
+	now = os.time,
+	buildWorld = function(runId: string, layout: any, origin: any)
+		return RunWorld.build(runId, layout, origin, Config, RunLayout)
+	end,
+	clearWorld = function(runId: string)
+		RunWorld.clear(runId)
+	end,
+	revealWorld = function(runId: string, positions: { any })
+		RunWorld.reveal(runId, positions, Config, RunLayout)
+	end,
+	teleport = function(userId: number, destination: any)
+		local target = playersById[userId]
+		if target ~= nil then
+			teleportTo(target, destination)
+		end
+	end,
+	getPlayerPosition = function(userId: number): any
+		local target = playersById[userId]
+		if target == nil then
+			return nil
+		end
+		local character = target.Character
+		if character == nil then
+			return nil
+		end
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root ~= nil and root:IsA("BasePart") then
+			return { x = root.Position.X, z = root.Position.Z }
+		end
+		return nil
+	end,
+	log = log,
+})
+
 local function dailyStatusFor(userId: number): any
 	local session = profileService:getProfile(userId)
 	if session == nil then
@@ -100,6 +167,12 @@ local function buildState(player: Player): any
 	if profile == nil then
 		return nil
 	end
+	local run = runService:getRunForPlayer(userId)
+	local runState = nil
+	if run ~= nil then
+		-- Only active and phase go to the client. The layout stays on the server.
+		runState = { active = true, phase = run.phase }
+	end
 	return {
 		money = profile.money,
 		ownedClasses = table.clone(profile.ownedClasses),
@@ -108,6 +181,7 @@ local function buildState(player: Player): any
 		daily = dailyStatusFor(userId),
 		publicLobbies = lobbyService.listPublicLobbies(),
 		lobby = lobbyService.getSnapshotForPlayer(userId),
+		run = runState,
 		serverTime = os.time(),
 	}
 end
@@ -116,6 +190,13 @@ local function pushStateTo(player: Player)
 	local state = buildState(player)
 	if state ~= nil then
 		stateEvent:FireClient(player, state)
+	end
+end
+
+local function pushStateToId(userId: any)
+	local target = playersById[userId]
+	if target ~= nil then
+		pushStateTo(target)
 	end
 end
 
@@ -228,6 +309,36 @@ local function handleRequest(player: Player, action: any, payload: any): any
 	elseif action == Net.ACTIONS.BUY_COSMETIC_MONEY then
 		-- Cosmetics are Robux only. Always refused. Money never buys cosmetics.
 		return profileService:buyCosmeticWithMoney(userId, payload.itemId)
+	elseif action == Net.ACTIONS.START_RUN then
+		local result = runService:startRun(userId)
+		if not result.ok then
+			return { ok = false, reason = result.reason, message = result.message }
+		end
+		local runId = result.runId
+		for _, memberId in ipairs(result.members) do
+			pushStateToId(memberId)
+		end
+		-- Short loading moment, then move every crew member to the entrance spawn.
+		task.delay(Config.RUN_LAYOUT.LOADING_SECONDS, function()
+			local run = runService:getRun(runId)
+			if run == nil then
+				return
+			end
+			runService:setPhase(runId, "playing")
+			for _, memberId in ipairs(runService:getRunMembers(runId)) do
+				local member = playersById[memberId]
+				if member ~= nil then
+					teleportTo(member, runService:getSpawnForPlayer(memberId))
+				end
+				pushStateToId(memberId)
+			end
+		end)
+		-- Do not return the layout. The client gets it through state only.
+		return { ok = true, message = result.message }
+	elseif action == Net.ACTIONS.LEAVE_RUN then
+		local result = runService:leaveRun(userId, true)
+		pushStateTo(player)
+		return { ok = result.ok, reason = result.reason, message = result.message }
 	end
 
 	return { ok = false, reason = "unknown_action", message = "Unknown request." }
@@ -247,7 +358,8 @@ end
 
 -- Player lifecycle
 
--- Fall safety: put a character back on the spawn pad if it falls below the map.
+-- Fall safety: put a character back on the right spawn (run entrance or hideout)
+-- if it falls below the map.
 local function guardCharacter(player: Player, character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
 	if root == nil then
@@ -256,7 +368,12 @@ local function guardCharacter(player: Player, character: Model)
 	task.spawn(function()
 		while player.Parent ~= nil and character.Parent ~= nil do
 			if World.isFallen(character) then
-				World.resetCharacter(character)
+				local runSpawn = runService:getSpawnForPlayer(player.UserId)
+				if runSpawn ~= nil then
+					teleportTo(player, runSpawn)
+				else
+					World.resetCharacter(character)
+				end
 			end
 			task.wait(Config.HIDEOUT.FALL_CHECK_SECONDS)
 		end
@@ -290,6 +407,15 @@ local function onPlayerAdded(player: Player)
 	pushStateToAll()
 	player.CharacterAdded:Connect(function(character: Model)
 		guardCharacter(player, character)
+		-- A respawn during a run lands back at the casino entrance.
+		if runService:isInRun(player.UserId) then
+			task.defer(function()
+				local runSpawn = runService:getSpawnForPlayer(player.UserId)
+				if runSpawn ~= nil and player.Character ~= nil then
+					teleportTo(player, runSpawn)
+				end
+			end)
+		end
 	end)
 	if player.Character ~= nil then
 		task.spawn(guardCharacter, player, player.Character)
@@ -297,6 +423,7 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	runService:handlePlayerRemoving(player.UserId)
 	playersById[player.UserId] = nil
 	local leaveResult = lobbyService.leaveLobby(player.UserId)
 	if leaveResult.ok then
@@ -322,12 +449,27 @@ for _, player in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayerAdded, player)
 end
 
+-- Reveal only nearby rooms to clients. Far rooms stay in ServerStorage.
+task.spawn(function()
+	while true do
+		task.wait(Config.RUN_LAYOUT.REVEAL_CHECK_SECONDS)
+		local ok, err = pcall(function()
+			runService:updateReveal()
+		end)
+		if not ok then
+			log("reveal error: " .. tostring(err))
+		end
+	end
+end)
+
 game:BindToClose(function()
 	for _, player in ipairs(Players:GetPlayers()) do
+		runService:handlePlayerRemoving(player.UserId)
 		playersById[player.UserId] = nil
 		lobbyService.leaveLobby(player.UserId)
 		profileService:releaseProfile(player.UserId)
 	end
+	RunWorld.clearAll()
 end)
 
 log("server v" .. Config.VERSION .. " loaded")

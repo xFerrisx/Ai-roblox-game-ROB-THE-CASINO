@@ -296,6 +296,50 @@ local HIDEOUT = {
 	PROMPT_CLOSE_DISTANCE = 13,
 }
 
+-- Run layout settings (Milestone 2). Room geometry and variants live in src/shared/RunLayout.luau.
+local RUN_LAYOUT = {
+	-- Seed is a whole number with up to this many digits. The server picks it per run.
+	SEED_LENGTH = 8,
+	-- A room or corridor is copied to Workspace when a player is within this distance of its edge.
+	SIGHT_RADIUS = 28,
+	-- Short loading moment before the player is moved to the casino entrance.
+	LOADING_SECONDS = 1.2,
+	-- How often the server checks for rooms to reveal.
+	REVEAL_CHECK_SECONDS = 0.25,
+	-- Wall and corridor sizes. All in studs. The floor top is at y = 0.
+	WALL_HEIGHT = 14,
+	WALL_THICKNESS = 1.5,
+	DOOR_WIDTH = 10,
+	DOOR_HEIGHT = 12,
+	CORRIDOR_LENGTH = 6,
+	FLOOR_THICKNESS = 2,
+	-- Character root height above the outside pad when a player enters the run.
+	SPAWN_HEIGHT = 4,
+	OUTSIDE_PAD_WIDTH = 18,
+	OUTSIDE_PAD_DEPTH = 10,
+	-- Validation minimums. Doorways must be wide enough to walk through.
+	MIN_DOOR_WIDTH = 8,
+	MIN_DOOR_HEIGHT = 10,
+	-- The vault wing must be at least this many rooms deep from the entrance.
+	MIN_VAULT_DEPTH = 4,
+	-- Space in front of each doorway kept clear of props.
+	PROP_DOOR_CLEARANCE = 6,
+	-- Van size on the loading dock.
+	VAN_WIDTH = 5,
+	VAN_HEIGHT = 4,
+	VAN_DEPTH = 10,
+	VAN_MARGIN = 3,
+	-- At most one real-time lamp per room. Keep this low for mid-range phones.
+	MAX_REALTIME_LIGHTS = 6,
+	-- Run maps are built far from the hideout so they never overlap.
+	ORIGIN_X = 1000,
+	ORIGIN_Z = 0,
+	RUN_SPACING = 600,
+	-- How many times layout generation retries if validation fails.
+	GENERATE_ATTEMPTS = 8,
+	FALLEN_PARTS_DESTROY_HEIGHT = -80,
+}
+
 -- Robux purchases. Convenience and cosmetics only. Robux never changes the payout.
 -- ALL Robux prices and product IDs are placeholders set to 0 until the user gives real ones.
 local ROBUX: Types.RobuxSettings = {
@@ -304,7 +348,7 @@ local ROBUX: Types.RobuxSettings = {
 }
 
 local Config = {
-	VERSION = "0.3.0",
+	VERSION = "0.4.0",
 
 	RUN = RUN,
 	DATA = DATA,
@@ -316,6 +360,7 @@ local Config = {
 	DAILY_REWARDS = DAILY_REWARDS,
 	COSMETICS = COSMETICS,
 	HIDEOUT = HIDEOUT,
+	RUN_LAYOUT = RUN_LAYOUT,
 	ROBUX = ROBUX,
 }
 

@@ -20,6 +20,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local ClientModules = script.Parent:WaitForChild("Client")
 local LobbyUI = require(ClientModules:WaitForChild("LobbyUI"))
 local HideoutStations = require(ClientModules:WaitForChild("HideoutStations"))
+local RunPrompts = require(ClientModules:WaitForChild("RunPrompts"))
 
 local LOG_PREFIX = "[Bank-o-Robux]"
 
@@ -66,6 +67,13 @@ local stations = HideoutStations.new({
 ui.onStateChanged = function(state: any)
 	stations:updateState(state)
 end
+
+-- ProximityPrompt parts in the casino run map (leave run sign).
+RunPrompts.new({
+	net = Net,
+	ui = ui,
+	workspace = Workspace,
+})
 
 -- Ask for the first state. The profile may still be loading on the server, so retry a few times.
 task.spawn(function()

@@ -16,12 +16,14 @@ const modulePaths = [
 	"src/shared/Types.luau",
 	"src/shared/Config.luau",
 	"src/shared/Hideout.luau",
+	"src/shared/RunLayout.luau",
 	"src/server/ProfileSchema.luau",
 	"src/server/DailyRewards.luau",
 	"src/server/ClassShop.luau",
 	"src/server/CosmeticShop.luau",
 	"src/server/ProfileService.luau",
 	"src/server/LobbyService.luau",
+	"src/server/RunService.luau",
 ];
 
 const testParts = [
@@ -29,6 +31,7 @@ const testParts = [
 	"tests/cases_data.luau",
 	"tests/cases_lobby.luau",
 	"tests/cases_hideout.luau",
+	"tests/cases_run.luau",
 ];
 
 function luaLongString(text) {
